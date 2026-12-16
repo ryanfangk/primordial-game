@@ -197,6 +197,34 @@ async function main() {
   await page.keyboard.press('Escape'); await sleep(150);
   (await page.locator('#menu').isHidden()) ? ok('Esc closes the menu') : fail('menu stayed open');
 
+  // Real start, the way a player starts: no test flag, so pointer lock and fullscreen are real requests
+  // that a headless browser may refuse. The player must still be able to walk and open the menu.
+  const real = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  real.on('pageerror', (e) => errors.push(`[real start] ${e.message}`));
+  await real.goto(URL.replace('test=1&', ''));
+  await real.waitForFunction(() => !!(window as any).__paleo, null, { timeout: 60000 });
+  await real.locator('#start').click();
+  await sleep(500);
+  if (await real.locator('#cutscene').isVisible()) { await real.locator('#cutscene').click(); await sleep(300); }
+  const rmode = () => real.evaluate(() => (window as any).__paleo.debug.mode() as string);
+  const rpos = () => real.evaluate(() => { const p = (window as any).__paleo.player(); return { x: p.pos.x as number, z: p.pos.z as number }; });
+  (await rmode()) === 'playing' ? ok('real start reaches live play after the intro') : fail(`real start is in mode ${await rmode()}`);
+  const r0 = await rpos();
+  await real.keyboard.down('KeyW'); await sleep(2500); await real.keyboard.up('KeyW');
+  const r1 = await rpos();
+  const walked = Math.hypot(r1.x - r0.x, r1.z - r0.z);
+  walked > 0.3 ? ok(`player can walk from the spawn point on a real start (${walked.toFixed(2)} m)`) : fail(`player stuck at spawn on a real start (moved ${walked.toFixed(2)} m)`);
+  await real.keyboard.press('Escape'); await sleep(300);
+  (await real.locator('#menu').isVisible()) ? ok('Esc opens the menu on a real start') : fail('Esc did not open the menu on a real start');
+  (await real.locator('#exit-fullscreen').count()) === 1 ? ok('menu has an Exit fullscreen button') : fail('Exit fullscreen button missing');
+  await real.screenshot({ path: `${OUT}/12-real-start-menu.png` });
+  await real.locator('#resume').click(); await sleep(300);
+  (await rmode()) === 'playing' ? ok('Resume returns to play') : fail(`Resume left mode ${await rmode()}`);
+  await real.keyboard.press('KeyM'); await sleep(300);
+  (await real.locator('#menu').isVisible()) ? ok('M opens the menu') : fail('M did not open the menu');
+  await real.keyboard.press('KeyM'); await sleep(300);
+  (await real.locator('#menu').isHidden()) ? ok('M closes the menu') : fail('M did not close the menu');
+
   errors.length ? fail(`page errors:\n  ${errors.join('\n  ')}`) : ok('no console or page errors');
   await browser.close();
 }

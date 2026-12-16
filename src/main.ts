@@ -151,11 +151,13 @@ function setMode(m: Mode) {
   if (m !== 'notebook') notebook.close();
   hud.show(m === 'playing' || m === 'notebook' || m === 'paused');
   input.paused = m !== 'playing';
+  input.inGame = started && m !== 'title' && m !== 'complete';
+  if (m === 'menu') input.unlockPointer();
   audio.setPaused(m === 'paused' || m === 'menu' || m === 'notebook');
 }
 function begin() {
   if (!started) {
-    started = true;
+    started = true; input.inGame = true;
     sim = createSim(seed, difficulty); g.sim = sim; seenCut.clear();
     applySettings(settings);
     input.resetLook();
@@ -173,7 +175,11 @@ $('restart').addEventListener('click', (e) => {
 function endCutQuiet() { cut = null; view.override = null; }
 $('cutscene').addEventListener('click', () => { if (mode === 'cutscene') endCut(); });
 input.onPauseToggle = () => { if (mode === 'paused') setMode('playing'); else if (mode === 'playing') setMode('paused'); };
-input.onMenu = () => setMode(mode === 'menu' ? 'playing' : 'menu'); // test mode only (real Esc releases the pointer)
+// Esc (when the page receives it) and M toggle the menu. Closing it asks for the mouse again.
+input.onMenu = () => {
+  if (mode === 'menu') { input.lock(); setMode(cut ? 'cutscene' : 'playing'); }
+  else if (mode === 'playing' || mode === 'paused' || mode === 'notebook' || mode === 'cutscene') setMode('menu');
+};
 input.onNotebook = () => {
   if (mode === 'playing') { setMode('notebook'); notebook.toggle(sim); }
   else if (mode === 'notebook') setMode('playing');
@@ -243,6 +249,7 @@ function loop(now: number) {
     view.frame(sim, mode === 'playing' || mode === 'cutscene' || mode === 'title' ? frameDt : 0, PLAYER, cam);
     for (const c of view.takeAmbientSoundCues()) audio.ambientCue(c.kind, c.x, c.y, c.z);
     if (mode !== 'title') hud.update(sim, PLAYER, input.yaw, view.project, frameDt);
+    $('mouse-hint').classList.toggle('hidden', !(mode === 'playing' && !input.locked && !input.testMode));
   } catch (err) { showError(String((err as Error).stack ?? err)); return; }
   requestAnimationFrame(loop);
 }

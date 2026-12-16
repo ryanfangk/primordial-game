@@ -17,6 +17,13 @@ export class Input {
   wantFullscreen = true;
   /** True while the game is not in live play (menu, pause, notebook, cutscene). */
   paused = false;
+  /** True from Begin until the stage ends, in every mode but the title screen. Keys work whenever this is
+   *  true, even if the browser refused pointer lock, so the player can never be stuck unable to move. */
+  inGame = false;
+  /** Set when the browser refused pointer lock; main shows a "click to capture the mouse" hint. */
+  lockFailed = false;
+  /** When the browser itself released pointer lock (plain Esc). A keydown Esc right after it is the same press. */
+  lastBrowserUnlock = 0;
   onPauseToggle: () => void = () => {};
   onMenu: () => void = () => {};
   onNotebook: () => void = () => {};
@@ -29,7 +36,14 @@ export class Input {
   constructor(canvas: HTMLElement, playerId: string) {
     this.canvas = canvas;
     this.playerId = playerId;
-    document.addEventListener('pointerlockchange', () => { if (this.testMode) return; this.locked = document.pointerLockElement === canvas; if (!this.locked) this.releaseAll(); });
+    document.addEventListener('pointerlockchange', () => {
+      if (this.testMode) return;
+      const was = this.locked;
+      this.locked = document.pointerLockElement === canvas;
+      if (this.locked) this.lockFailed = false;
+      if (was && !this.locked) { this.lastBrowserUnlock = performance.now(); this.releaseAll(); }
+    });
+    document.addEventListener('pointerlockerror', () => { if (!this.testMode) this.lockFailed = true; });
     document.addEventListener('mousemove', (e) => {
       if (!this.locked || this.paused) return;
       // Some browsers emit a huge one-off delta when the pointer re-locks; drop those spikes.
@@ -40,21 +54,31 @@ export class Input {
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('mousedown', (e) => {
-      if (!this.locked) return;
+      if (!this.inGame) return;
       if (this.paused) { this.onSkip(); return; }
+      // Pointer lock was refused or lost while playing: a click on the game asks for it again.
+      if (!this.locked && e.target === this.canvas) this.lockPointer();
       if (e.button === 0) this.push({ type: 'TRIGGER', playerId, down: true });
       if (e.button === 2) this.push({ type: 'USE_TOOL', playerId, tool: 'lure' });
     });
     document.addEventListener('mouseup', (e) => { if (e.button === 0) this.push({ type: 'TRIGGER', playerId, down: false }); });
     document.addEventListener('wheel', (e) => {
-      if (!this.locked || this.paused) return;
+      if (!this.inGame || this.paused) return;
       this.push({ type: 'SWITCH_WEAPON', playerId, weapon: e.deltaY > 0 ? 'next' : 'prev' });
     }, { passive: true });
     // While playing, swallow every key so browser shortcuts (Ctrl+R, Ctrl+S, Ctrl+F, Alt combos...)
-    // don't fire. Capture phase so nothing else sees them first. Escape opens the menu.
+    // don't fire. Capture phase so nothing else sees them first.
+    // Esc and M open or close the menu. In fullscreen, Keyboard Lock hands a short Esc press to the page;
+    // outside it, the browser takes Esc to release the mouse and main opens the menu on that release.
     addEventListener('keydown', (e) => {
-      if (!this.locked) return;
-      if (e.code === 'Escape') { if (this.testMode) this.onMenu(); else document.exitPointerLock(); return; }
+      if (!this.inGame) return;
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        if (e.repeat || performance.now() - this.lastBrowserUnlock < 400) return;
+        this.onMenu();
+        return;
+      }
+      if (e.code === 'KeyM') { e.preventDefault(); if (!e.repeat) this.onMenu(); return; }
       e.preventDefault();
       e.stopPropagation();
       if (e.repeat) return;
@@ -74,7 +98,9 @@ export class Input {
         case 'KeyU': this.push({ type: 'SET_STAGE', stage: ((this.stageFromOutside + 1) % 3) as Stage }); break;
       }
     }, { capture: true });
-    addEventListener('keyup', (e) => { if (this.locked) e.preventDefault(); this.keys.delete(e.code); });
+    addEventListener('keyup', (e) => { if (this.inGame) e.preventDefault(); this.keys.delete(e.code); });
+    // Leaving the window drops held keys so the player doesn't keep walking.
+    addEventListener('blur', () => this.releaseAll());
   }
 
   /** Drop held keys and the trigger (focus lost, menu opened). */
@@ -94,10 +120,24 @@ export class Input {
     const goFull = this.wantFullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen
       ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {})
       : Promise.resolve();
-    void goFull.then(() => { if (document.fullscreenElement && kb?.lock) kb.lock().catch(() => {}); });
-    // Raw (unaccelerated) mouse input where the browser supports it, like a desktop shooter.
+    // Some browsers drop a pointer lock taken while the fullscreen switch is still running, so ask once
+    // now and once more after fullscreen settles. If both fail, keys still work and a click asks again.
+    void goFull.then(() => {
+      if (document.fullscreenElement && kb?.lock) kb.lock().catch(() => {});
+      setTimeout(() => { if (this.inGame && !this.paused) this.lockPointer(); }, 150);
+    });
+    this.lockPointer();
+  }
+  /** Ask for pointer lock with raw (unaccelerated) mouse input where supported, else plain lock. */
+  lockPointer() {
+    if (this.testMode || this.locked) return;
     const req = (opts?: object) => Promise.resolve((this.canvas.requestPointerLock as (o?: object) => unknown).call(this.canvas, opts));
-    void req({ unadjustedMovement: true }).catch(() => req().catch(() => {}));
+    void req({ unadjustedMovement: true }).catch(() => req().catch(() => { this.lockFailed = true; }));
+  }
+  /** Release the mouse for the menu (Keyboard Lock Esc, M, or a menu button). */
+  unlockPointer() {
+    if (this.testMode) return;
+    if (document.pointerLockElement) document.exitPointerLock();
   }
   private push(c: Command) { this.queue.push(c); }
 

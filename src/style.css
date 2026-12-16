@@ -117,3 +117,5 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 .btn.cta { width: 100%; margin-top: 8px; }
 #overlay { cursor: default; }
 @media (max-height: 600px) { .menu-card { max-height: 96vh; padding: 12px 16px; } .set-row { padding: 3px 0; } }
+
+#mouse-hint { position: fixed; bottom: 18%; left: 0; right: 0; text-align: center; color: #fff; font-size: 14px; text-shadow: 0 0 8px #000; z-index: 15; pointer-events: none; }
