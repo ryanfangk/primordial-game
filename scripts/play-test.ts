@@ -170,9 +170,9 @@ async function main() {
   hid ? ok(`E hides in a locker (${hid})`) : fail('could not hide in the locker');
   await page.screenshot({ path: `${OUT}/07-hidden.png` });
   await page.keyboard.press('KeyE'); await waitGame(page, 0.3);
-  await useAt(24, -7.8, 24, -9.1);
+  await useAt(-24.6, -9.4, -24.6, -10.6);
   const hidDesk = await page.evaluate(() => (window as any).__paleo.player().hidden);
-  hidDesk ? ok(`E hides under the office desk (${hidDesk})`) : fail('could not hide under the office desk');
+  hidDesk ? ok(`E hides under the security desk (${hidDesk})`) : fail('could not hide under the security desk');
   await waitGame(page, 0.4);
   await page.screenshot({ path: `${OUT}/07b-hidden-desk.png` });
   await page.keyboard.press('KeyE'); await waitGame(page, 0.3);
