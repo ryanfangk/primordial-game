@@ -1,5 +1,9 @@
 # Paleo-X code architecture
 
+> **Guiding principle: the story leads, the mechanics follow.** Paleo-X is a story you play through, not a set of
+> mechanics with a story added on. Every rule, room, item and creature behaviour should come from something that
+> happens in the story, and the story should teach each rule before the player needs it.
+
 Code is grouped by **domain**, then by **entity or item**, so each thing lives in one place and new things
 slot in beside their siblings. File names say exactly what the file holds, at least at the entity-item level
 (`creature-behavior.ts`, `weapon-fire.ts`), never vague words like `contract`, `utils`, `misc` or `manager`.

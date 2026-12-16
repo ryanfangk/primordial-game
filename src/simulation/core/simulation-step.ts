@@ -16,7 +16,7 @@ import { interact, solvePuzzle } from '../interaction/interaction-handlers.ts';
 import { fireTranq, startReload, switchWeapon, throwLure } from '../item/weapon/weapon-fire.ts';
 import { updatePlayer } from '../entity/player/player-update.ts';
 import { updateLure } from '../item/lure/lure-update.ts';
-import { updateAssistantNpc } from '../entity/npc/assistant-npc-behavior.ts';
+import { creatureIntroPending, updateAssistantNpc } from '../entity/npc/assistant-npc-behavior.ts';
 import { updateCreature } from '../entity/creature/creature-behavior.ts';
 import { relocatePhantom, updateEchoes, updatePhantom } from '../entity/phantom/phantom-behavior.ts';
 import { computeFlicker, updateCatalog } from '../world/room-state-update.ts';
@@ -32,7 +32,8 @@ export function step(s: SimState, commands: Command[], dt: number): SimEvent[] {
   for (const p of Object.values(s.players)) updatePlayer(s, p, dt, ev);
   updateLure(s, dt, ev);
   updateAssistantNpc(s, dt, ev);
-  for (const c of s.creatures) updateCreature(s, c, dt, ev);
+  // K-6 is held back until Nadia's scene; during it the scene moves it.
+  if (!creatureIntroPending(s)) for (const c of s.creatures) updateCreature(s, c, dt, ev);
   updatePhantom(s, dt, ev);
   updateEchoes(s, dt);
   if (s.tick % 6 === 0) updateCatalog(s, ev);

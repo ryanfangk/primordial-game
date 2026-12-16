@@ -1,5 +1,9 @@
 # Stage 1 — "Visitor Pass" (Kessler Annex, Sub-level B)
 
+> **Guiding principle: the story leads, the mechanics follow.** Paleo-X is a story you play through, not a set of
+> mechanics with a story added on. Every rule, room, item and creature behaviour should come from something that
+> happens in the story, and the story should teach each rule before the player needs it.
+
 ## Why you are here
 
 You play **Dr. Julian Vance**, a paleogeneticist hired to audit specimen welfare for the Corvane Institute.
@@ -16,18 +20,21 @@ He has no weapon. Nobody brings a gun to a meeting.
 |---|---|---|
 | **Dr. Julian Vance** | The player. Calm, careful, talks to animals in a low voice. | — |
 | **Dr. Elena Rostova** | The person he came to meet. Never appears; speaks through two phone voicemails and her office. She knew something was wrong and invited an outsider as a witness. | Director's Office: her polaroid and an unsent note |
-| **Nadia Okafor** | Rostova's assistant and the front desk. Signed the visitor log at 09:41 and "went to fetch Dr. Rostova". Her coffee is still warm. | Her lanyard in the corridor; her voice on the dictaphone (bonus) |
-| **Tomas Reyes** | Night security guard. Made a stand in Cold Storage with a stun SMG. | Cold Storage (remains, the SMG) |
+| **Nadia Okafor** | Rostova's assistant at the front desk. Greets Julian, hands him his pass, and walks into the dark corridor with her phone light on to fetch Dr. Rostova. K-6 comes for the light and kills her in front of him. | The front desk (alive); the corridor (blood pool, drag trail, her torn lanyard) |
+| **Tomas Reyes** | Night security guard. Made a stand in Cold Storage with a stun SMG and kept a voice log. | Cold Storage (remains, the SMG, his recorder as a bonus) |
 | **Dr. Priya Shah** | Wet Lab technician on the Saturday shift. Was preparing K-6's sedative. | Wet Lab A (blood, remains, the strong sedative vial) |
 | **Specimen K-6 "Wader"** | A theropod-like rebuilt animal, 3.6 m long. Hunts by sound and light. Escaped pen 2 at 09:52. | Anywhere |
 
 ## How the stage unfolds (the uncanny curve)
 
 1. **Atrium (happy).** Sun through a glass roof, plants, a coffee kiosk, a cast of a sauropod skeleton
-   hanging overhead. Muzak. The front desk has his visitor badge laid out with a sticky note from Nadia:
-   *"Dr. Vance — gone to fetch Dr. Rostova, back in 5! Help yourself to coffee."* The cup next to it is warm.
-2. **First wrongness.** Rostova's voicemail plays as he checks in: she sounds hurried and asks him to wait
-   in the atrium "whatever you hear". The corridor beyond is dark; its lights are off at the breaker.
+   hanging overhead. Muzak. **Nadia** waves from the front desk, her coffee still steaming. She hands Julian
+   his visitor pass, says Dr. Rostova's phone is off again, and goes to fetch her.
+2. **The first death (the creature's introduction).** Nadia switches on her phone light and walks into the dark
+   corridor. She calls for Rostova. Something clicks in the dark. K-6 charges out of the east end, runs her down
+   in front of Julian and drags her away, her light still on, until it goes out. A blood pool, a drag trail and her
+   torn lanyard stay on the floor. This scene is in the game engine, not a cutscene, and it teaches the stage's
+   main rule before the player needs it: **it hunts the light.** Until it happens, K-6 does not move anywhere else.
 3. **Security Office (disturbed).** Chairs pushed back, a radio left on. The guard's **dart rifle** is in the
    open armory locker with three darts — the first tool that can stop anything. The staff keycard is here.
 4. **Deeper (ravaged).** Wet Lab A and Specimen Holding are where it happened: blood on the floor, a lab

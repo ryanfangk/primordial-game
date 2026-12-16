@@ -1,5 +1,9 @@
 # Multi-agent game build workflow
 
+> **Guiding principle: the story leads, the mechanics follow.** The game is a story you play through, not a set of
+> mechanics with a story added on. Every rule, room, item and creature behaviour should come from something that
+> happens in the story, and the story should teach each rule before the player needs it.
+
 A portable way to build a game with several AI agents (or people) working in parallel without stepping on each other.
 It was written for Paleo-X, but nothing here depends on Paleo-X: copy the `workflow/` folder, `intents/` (empty it)
 and `docs/ARCHITECTURE.md` (adapt the folder map) into a new project. Improve it as you learn: each change gets a line
@@ -35,7 +39,8 @@ One agent can hold several roles on a small project. Two agents never own the sa
 ## 3. Phases (in this order)
 
 1. **Intake.** Coordinator records each new ask in `intents/<domain>.jsonl` (`status: open`) before any work starts.
-2. **Story first.** Story role writes or updates who, why and what happened. Everything else derives from it.
+2. **Story first.** Story role writes or updates who, why and what happened. Everything else derives from it:
+   each new mechanic must point to the story beat that introduces or explains it, or it waits.
 3. **Design.** Level design lays out rooms from the story; systems lists the rules needed; assets lists what must be built.
 4. **Build in parallel.** Systems, assets, scene/UI and audio work at the same time in their own folders (see section 4).
 5. **Integrate.** One agent wires the pieces together in `main.ts` and the scene renderer.
@@ -88,7 +93,7 @@ Nothing ships that fails A to C. D and E are checked in the final report.
  "where": "channel", "message_id": "...", "said": "the owner's exact words",
  "realised_as": "what was built and where", "status": "done"}
 ```
-`kind` is one of `requirement`, `constraint`, `preference`, `request`, `decision`, `question`.
+`kind` is one of `principle`, `requirement`, `constraint`, `preference`, `request`, `decision`, `question`.
 To rebuild the game elsewhere, hand a new team the `intents/` folder plus this workflow.
 
 ## 7. Working within a budget
@@ -100,3 +105,4 @@ To rebuild the game elsewhere, hand a new team the `intents/` folder plus this w
 ## Changelog
 
 - 2026-12-16: first version, from the Paleo-X Stage 1 build.
+- 2026-12-16: added the guiding principle (story leads, mechanics follow) and the story-beat check in phase 2.

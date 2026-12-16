@@ -131,6 +131,7 @@ export class AudioEngine {
     if (kind === 'chuff') { this.noise(o, 0.25, 300, 1, 0.8, 'lowpass'); this.noise(o, 0.2, 280, 1, 0.6, 'lowpass', 0.3); }
     else if (kind === 'click') { for (let i = 0; i < 5; i++) this.noise(o, 0.02, 2400 + i * 100, 8, 0.9, 'bandpass', i * 0.07); }
     else if (kind === 'hiss') { this.noise(o, 0.7, 3500, 0.5, 0.7, 'highpass'); this.tone(o, 180, 0.5, 0.3, 'sawtooth', 0, 120); }
+    else if (kind === 'shriek') { this.tone(o, 900, 0.9, 0.5, 'sawtooth', 0, 380); this.tone(o, 1340, 0.7, 0.3, 'square', 0.05, 520); this.noise(o, 0.9, 2600, 0.6, 0.8, 'bandpass'); }
     else if (kind === 'sigh') { this.noise(o, 1.4, 500, 0.8, 0.6, 'lowpass'); this.tone(o, 140, 1.4, 0.2, 'sine', 0, 70); }
   }
   /** Three-note whistle (rising, falling, rising): Subject-09's phrase. */
@@ -163,6 +164,13 @@ export class AudioEngine {
   /** 0..1 how close and aware the creature is; drives a heartbeat. */
   setThreat(v: number) { this.heartGain = v; }
   sting() { [196, 233, 277].forEach((f, i) => this.tone(this.music, f, 2.4, 0.08, 'sawtooth', i * 0.05)); }
+  /** A human scream: two rising, cracking voiced sweeps. */
+  scream(x: number, z: number) {
+    const o = this.out(x, z, 1.6);
+    this.tone(o, 520, 0.9, 0.35, 'sawtooth', 0, 880); this.tone(o, 1040, 0.8, 0.15, 'triangle', 0.02, 1500);
+    this.noise(o, 0.9, 1800, 1.5, 0.35, 'bandpass');
+    this.tone(o, 700, 0.7, 0.3, 'sawtooth', 1.0, 420); this.noise(o, 0.6, 1400, 1.5, 0.25, 'bandpass', 1.0);
+  }
   startle() { this.tone(this.sfx, 55, 0.8, 0.8, 'sawtooth', 0, 30); this.noise(this.sfx, 0.6, 2000, 0.5, 0.6, 'highpass'); }
   blackout() { this.tone(this.sfx, 200, 2.5, 0.4, 'sine', 0, 40); }
 
@@ -297,6 +305,7 @@ export class AudioEngine {
       case 'phantom_whistle': this.whistle(e.x, e.z); break;
       case 'phantom_vanish': this.noise(this.out(e.x, e.z), 1.2, 6000, 0.5, 0.15, 'highpass'); break;
       case 'startle': this.startle(); break;
+      case 'npc_scream': this.scream(e.x, e.z); break;
       case 'blackout': this.blackout(); break;
       case 'stage_change': this.setStage(e.stage); break;
       case 'refill': this.chime(false); break;

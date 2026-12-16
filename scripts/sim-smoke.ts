@@ -37,7 +37,14 @@ function solve(seed: number): SimState {
   calm(s);
   tick(s, 30, [{ type: 'MOVE', playerId: 'p1', forward: 1, strafe: 0, sprint: false, crouch: false }]);
   tick(s, 1, [{ type: 'MOVE', playerId: 'p1', forward: 0, strafe: 0, sprint: false, crouch: false }]);
-  use(s, 'frontdesk'); use(s, 'tranq'); use(s, 'lanyard'); use(s, 'keycard'); use(s, 'smg'); use(s, 'clipboard');
+  use(s, 'frontdesk');
+  // Nadia's scene: she walks into the corridor, K-6 kills her, and only then does check-in complete.
+  tick(s, 60 * 60, []);
+  if (s.assistant.phase !== 'done' || !s.assistant.killPos) fail(`Nadia's scene did not finish (${s.assistant.phase})`);
+  if (!s.objectives.checkin) fail('check-in did not complete after the scene');
+  if (s.creatures[0].mode === 'scripted') fail('K-6 stayed scripted after the scene');
+  calm(s);
+  use(s, 'tranq'); use(s, 'lanyard'); use(s, 'keycard'); use(s, 'smg'); use(s, 'clipboard');
   const wrong = use(s, `breaker${s.breakerOrder[1]}`);
   if (!wrong.some((e) => e.type === 'puzzle_fail')) fail('wrong breaker accepted');
   for (const b of s.breakerOrder) use(s, `breaker${b}`);
@@ -68,7 +75,7 @@ console.log('OK: K-6 spawns at least 24 m away');
 
 // Jump.
 {
-  const s = createSim(3); calm(s);
+  const s = createSim(3); s.assistant.phase = 'done'; calm(s);
   tick(s, 1, [{ type: 'JUMP', playerId: 'p1' }]);
   let peak = 0;
   for (let i = 0; i < 90; i++) { tick(s, 1); peak = Math.max(peak, s.players.p1.height); }
@@ -78,7 +85,7 @@ console.log('OK: K-6 spawns at least 24 m away');
 
 // Stamina: sprinting runs out, then recovers.
 {
-  const s = createSim(3); calm(s);
+  const s = createSim(3); s.assistant.phase = 'done'; calm(s);
   const p = s.players.p1; p.pos = { x: -27, z: 0 }; p.yaw = -Math.PI / 2;
   tick(s, 360, [{ type: 'MOVE', playerId: 'p1', forward: 1, strafe: 0, sprint: true, crouch: false }]);
   if (!p.exhausted && p.stamina > 5) fail(`stamina did not drain (${p.stamina})`);
@@ -90,7 +97,7 @@ console.log('OK: K-6 spawns at least 24 m away');
 
 // Knockback next to walls never leaves the building.
 {
-  const s = createSim(5);
+  const s = createSim(5); s.assistant.phase = 'done';
   const p = s.players.p1, c = s.creatures[0];
   for (const [px, pz, cx, cz] of [[-27.4, 0, -26.5, 0], [0, -11.1, 0, -10.2], [10, 1.15, 10, 0.2], [-39.5, 5.5, -38.6, 4.6]]) {
     p.pos = { x: px, z: pz }; p.composure = 100; p.hidden = null;
@@ -103,7 +110,7 @@ console.log('OK: K-6 spawns at least 24 m away');
 
 // SMG makes K-6 run; flame makes K-6 bolt; tranq sedates. Never killed.
 for (const w of ['smg', 'flame', 'tranq'] as const) {
-  const s = createSim(9);
+  const s = createSim(9); s.assistant.phase = 'done';
   const p = s.players.p1, c = s.creatures[0];
   if (!p.weapons.includes(w)) p.weapons.push(w);
   p.weapon = w; p.pos = { x: -20, z: 0 }; p.yaw = -Math.PI / 2;
@@ -120,7 +127,7 @@ for (const w of ['smg', 'flame', 'tranq'] as const) {
 
 // Hiding: unseen hide is safe; flashlight while hidden gets you found.
 {
-  const s = createSim(11);
+  const s = createSim(11); s.assistant.phase = 'done';
   const p = s.players.p1, c = s.creatures[0];
   const spot = HIDE_SPOTS.find((h) => h.id === 'table')!;
   c.pos = { x: 25, z: 6 }; c.mode = 'wander';

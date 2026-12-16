@@ -2,6 +2,10 @@
 
 *Working title. Early foundation slice. All characters, organizations, places and creatures in this document are original to this project.*
 
+> **Guiding principle: the story leads, the mechanics follow.** Paleo-X is a story you play through, not a set of
+> mechanics with a story added on. Every rule, room, item and creature behaviour should come from something that
+> happens in the story, and the story should teach each rule before the player needs it.
+
 ---
 
 ## 0. Tone in One Paragraph

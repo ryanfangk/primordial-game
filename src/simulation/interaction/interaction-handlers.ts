@@ -30,7 +30,6 @@ export function interact(s: SimState, p: PlayerState, ev: SimEvent[]): void {
     case 'frontdesk':
       give(s, p, 'badge', ev); addCatalog(s, 'badge', ev);
       startAssistantGreeting(s);
-      complete(s, p, 'checkin', ev);
       break;
     case 'lanyard':
       give(s, p, 'lanyard', ev);

@@ -5,7 +5,7 @@ export interface ObjectiveDef { id: ObjectiveId; text: string; room: string; tar
 /** The checklist you start with. They are hints, and can be done in any order that works. */
 export const OBJECTIVES: ObjectiveDef[] = [
   { id: 'checkin', text: 'Check in at the front desk for your 10:00 with Dr. Rostova', room: 'Atrium', target: 'frontdesk' },
-  { id: 'keycard', text: 'Nobody came back. Find a staff keycard in the Security Office', room: 'Security Office', target: 'keycard' },
+  { id: 'keycard', text: 'Nadia is dead. Find a staff keycard in the Security Office', room: 'Security Office', target: 'keycard' },
   { id: 'office', text: "Look for Dr. Rostova in her office at the east end", room: "Director's Office", target: 'polaroid' },
   { id: 'clipboard', text: 'Find the breaker restart order (maintenance takes breaks)', room: 'Break Room', target: 'clipboard' },
   { id: 'power', text: 'Restore power at the breakers in Electrical', room: 'Electrical', target: 'breaker1' },
@@ -16,7 +16,7 @@ export const OBJECTIVES: ObjectiveDef[] = [
 export interface BonusDef { id: BonusId; text: string; hint: string }
 /** Bonus tasks show as blanks until you stumble on them. */
 export const BONUSES: BonusDef[] = [
-  { id: 'dictaphone', text: "Find Nadia's dictaphone", hint: 'Somewhere cold.' },
+  { id: 'dictaphone', text: "Find Tomas's recorder", hint: 'Somewhere cold.' },
   { id: 'tag', text: "Take K-6's specimen tag from its pen", hint: 'Where it was kept.' },
   { id: 'vial', text: 'Find the potentiator vial', hint: 'A bench in the wet lab.' },
   { id: 'hidden', text: 'Stay hidden while K-6 passes close by', hint: 'Lockers, desks, tables.' },
@@ -73,9 +73,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     clue: 'The breaker restart order is on the top sheet.',
   },
   dictaphone: {
-    id: 'dictaphone', name: "Nadia's dictaphone", shape: 'recorder',
-    desc: 'Nadia\'s voice, whispering: "09:55. Tomas says stay in here with the freezers. It took Priya in the wet lab. It hunts the light, Tomas, turn your torch off, turn it OFF..." The tape runs on in silence.',
-    front: ['N. OKAFOR', 'MEMOS'], back: ['DO NOT ERASE'],
+    id: 'dictaphone', name: "Tomas's recorder", shape: 'recorder',
+    desc: 'Tomas Reyes, whispering: "09:40. It took Priya in the wet lab. The phones are dead and I cannot raise the front desk. Nadia is out there with a visitor due at ten. It hunts the light. Whoever hears this, keep your torch OFF..." The tape runs on in silence.',
+    front: ['T. REYES', 'SECURITY'], back: ['DO NOT ERASE'],
   },
   tag: {
     id: 'tag', name: 'Specimen tag K-6', shape: 'tag',
@@ -137,7 +137,7 @@ export const CATALOG: CatalogDef[] = [
   { id: 'keycard', kind: 'object', name: 'Security keycard', desc: ITEMS.keycard.desc },
   { id: 'polaroid', kind: 'object', name: 'Photo of pen 2', desc: ITEMS.polaroid.desc },
   { id: 'clipboard', kind: 'object', name: 'Maintenance clipboard', desc: ITEMS.clipboard.desc },
-  { id: 'dictaphone', kind: 'object', name: 'Dictaphone', desc: 'A voice recorder. Someone kept notes on K-6.' },
+  { id: 'dictaphone', kind: 'object', name: 'Recorder', desc: 'Tomas the guard kept a voice log after K-6 got out.' },
   { id: 'tag', kind: 'object', name: 'Specimen tag', desc: 'Data on K-6, cut from the pen.' },
   { id: 'vial', kind: 'object', name: 'Potentiator vial', desc: ITEMS.vial.desc },
 ];

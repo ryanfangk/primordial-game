@@ -6,9 +6,15 @@ const mat = (color: number, roughness = 0.8) => new THREE.MeshStandardMaterial({
 
 export class AssistantNpcFigure {
   group = new THREE.Group();
+  /** Floor marks left by the attack (added to the scene by the renderer). */
+  marks = new THREE.Group();
   private legL = new THREE.Group(); private legR = new THREE.Group();
   private armL = new THREE.Group(); private armR = new THREE.Group();
   private head = new THREE.Group(); private torso = new THREE.Group();
+  /** Her phone light. Always in the scene so the light count never changes; dark until she turns it on. */
+  phoneLight = new THREE.SpotLight(0xe8f0ff, 0, 18, 0.5, 0.6, 1.2);
+  private phone: THREE.Mesh;
+  private blood: THREE.Mesh; private trail: THREE.Mesh;
   private stride = 0; private shown = new THREE.Vector3(); private first = true;
 
   constructor() {
@@ -36,22 +42,48 @@ export class AssistantNpcFigure {
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), hair); cap.position.set(0, 0.02, 0.01); this.head.add(cap);
     const bun = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), hair); bun.position.set(0, 0.07, 0.1); this.head.add(bun);
     const eyeMat = mat(0x0b0b0b, 0.3);
+    this.phone = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.14, 0.01), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xdde8ff, emissiveIntensity: 0 }));
+    this.phone.position.set(0, -0.62, -0.06); this.armR.add(this.phone);
+    this.phoneLight.position.set(0, -0.62, -0.08); this.armR.add(this.phoneLight); this.armR.add(this.phoneLight.target);
+    this.phoneLight.target.position.set(0, -1.2, -3);
+    const bloodMat = new THREE.MeshStandardMaterial({ color: 0x3a0503, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.92, polygonOffset: true, polygonOffsetFactor: -2 });
+    this.blood = new THREE.Mesh(new THREE.CircleGeometry(0.9, 20), bloodMat); this.blood.rotation.x = -Math.PI / 2; this.blood.visible = false;
+    this.trail = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.55), bloodMat); this.trail.rotation.x = -Math.PI / 2; this.trail.visible = false;
+    /** Blood stays on the floor after she is gone, so it lives outside her group. */
+    this.marks.add(this.blood, this.trail);
     for (const x of [-0.035, 0.035]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 6), eyeMat); e.position.set(x, 0.015, -0.095); this.head.add(e); }
   }
 
   update(n: AssistantNpcState, dt: number, time: number) {
-    this.group.visible = n.phase !== 'gone';
+    // blood pool where she fell and the trail where she was dragged east
+    if (n.killPos) {
+      this.blood.visible = true; this.blood.position.set(n.killPos.x, 0.012, n.killPos.z);
+      const len = Math.max(0.01, n.dragX - n.killPos.x);
+      this.trail.visible = len > 0.2; this.trail.scale.set(len, 1, 1); this.trail.position.set(n.killPos.x + len / 2, 0.011, n.killPos.z);
+    }
+    const lit = n.lightOn && n.phase !== 'done';
+    this.phoneLight.intensity = lit ? 7 : 0;
+    (this.phone.material as THREE.MeshStandardMaterial).emissiveIntensity = lit ? 2.5 : 0;
+    this.group.visible = n.phase !== 'done';
     if (!this.group.visible) return;
     const target = new THREE.Vector3(n.pos.x, 0, n.pos.z);
     if (this.first) { this.shown.copy(target); this.first = false; }
     this.shown.lerp(target, Math.min(1, dt * 12));
     this.group.position.copy(this.shown);
     this.group.rotation.y = n.yaw;
+    const down = n.phase === 'attacked' || n.phase === 'dragged';
+    this.group.rotation.x = down ? -Math.PI / 2 : 0; this.group.position.y = down ? 0.14 : 0;
+    if (down) { // limp, arms flung out, the phone light still on and pointing at the ceiling
+      this.legL.rotation.x = 0.2; this.legR.rotation.x = -0.1; this.armL.rotation.set(-2.4, 0, -0.4); this.armR.rotation.set(-2.8, 0, 0.5);
+      this.head.rotation.set(0.3, 0.6, 0); return;
+    }
+    this.armL.rotation.z = 0; this.armR.rotation.z = 0;
+    if (n.lightOn) this.armR.rotation.set(-1.25, 0, 0); // holding the phone out in front
     if (n.walking) {
       this.stride += dt * 6.2;
       const sw = Math.sin(this.stride) * 0.45;
       this.legL.rotation.x = sw; this.legR.rotation.x = -sw;
-      this.armL.rotation.x = -sw * 0.7; this.armR.rotation.x = sw * 0.7;
+      this.armL.rotation.x = -sw * 0.7; if (!n.lightOn) this.armR.rotation.x = sw * 0.7;
       this.torso.position.y = 0.9 + Math.abs(Math.cos(this.stride)) * 0.03;
       this.head.rotation.set(0, 0, 0);
     } else {
@@ -59,8 +91,7 @@ export class AssistantNpcFigure {
       const talking = n.phase === 'talking';
       this.legL.rotation.x = this.legR.rotation.x = 0;
       this.torso.position.y = 0.9 + Math.sin(time * 1.6) * 0.006;
-      this.armR.rotation.x = talking ? -0.5 + Math.sin(time * 3.1) * 0.25 : 0.05;
-      this.armR.rotation.z = talking ? 0.15 : 0;
+      if (!n.lightOn) { this.armR.rotation.x = talking ? -0.5 + Math.sin(time * 3.1) * 0.25 : 0.05; this.armR.rotation.z = talking ? 0.15 : 0; }
       this.armL.rotation.x = talking ? Math.sin(time * 2.3 + 1) * 0.12 : 0.05;
       this.head.rotation.y = Math.sin(time * 0.5) * 0.12;
       this.head.rotation.x = talking ? Math.sin(time * 4) * 0.04 : 0;

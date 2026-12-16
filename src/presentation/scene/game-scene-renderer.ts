@@ -35,7 +35,7 @@ const GRADE = {
 
 const DINO_MODE: Record<CreatureMode, DinoMode> = {
   wander: 'walk', investigate: 'walk', lured: 'walk', recover: 'walk', search: 'walk',
-  stalk: 'run', hesitate: 'listen', listen: 'listen', sedated: 'sedated', flee: 'flee', stunned: 'stunned',
+  stalk: 'run', hesitate: 'listen', listen: 'listen', sedated: 'sedated', flee: 'flee', stunned: 'stunned', scripted: 'walk',
 };
 
 export interface CamPose { x: number; z: number; yaw: number; pitch: number }
@@ -93,7 +93,7 @@ export class GameRenderer {
 
     this.level = new LevelView(quality);
     this.scene.add(this.level.group);
-    this.scene.add(this.assistant.group, this.ambient.group);
+    this.scene.add(this.assistant.group, this.assistant.marks, this.ambient.group);
     this.hemi = new THREE.HemisphereLight(0xdfe8ff, 0x2a2620, 0.25);
     this.scene.add(this.hemi);
 
@@ -236,7 +236,8 @@ export class GameRenderer {
       const prevMode = this.lastMode.get(c.id);
       if (prevMode !== c.mode) { if (c.mode === 'hesitate' || c.mode === 'stalk') rig.roar(); this.lastMode.set(c.id, c.mode); }
       let m = DINO_MODE[c.mode];
-      if (m === 'walk' && c.speed < 0.2) m = 'idle';
+      if (c.mode === 'scripted') m = c.speed > 4 ? 'run' : c.speed > 0.2 ? 'walk' : 'listen';
+      else if (m === 'walk' && c.speed < 0.2) m = 'idle';
       rig.setUncanny(s.stage === 2);
       rig.update(dt, c.speed, m, look);
       // cheap culling: the rig is heavy, skip it when far away

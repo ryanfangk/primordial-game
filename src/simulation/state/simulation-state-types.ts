@@ -66,6 +66,7 @@ export type SimEvent =
   | { type: 'phantom_vanish'; x: number; z: number }
   | { type: 'refill' }
   | { type: 'tool_toggle'; tool: ToolId; on: boolean }
+  | { type: 'npc_scream'; x: number; z: number }
   | { type: 'message'; text: string; tone: 'info' | 'good' | 'warn' }
   | { type: 'reset' };
 
@@ -106,7 +107,9 @@ export interface PlayerState {
 
 export type CreatureMode =
   | 'wander' | 'investigate' | 'stalk' | 'hesitate' | 'listen' | 'sedated' | 'lured' | 'recover'
-  | 'stunned' | 'flee' | 'search';
+  | 'stunned' | 'flee' | 'search'
+  /** Moved by a story scene, not by its own senses. */
+  | 'scripted';
 
 export interface CreatureState {
   id: string;
@@ -135,8 +138,12 @@ export interface HideSpot { id: string; kind: 'locker' | 'desk'; pos: Vec2; exit
 
 export interface AssistantNpcState {
   pos: Vec2; yaw: number;
-  phase: 'desk' | 'talking' | 'walking' | 'gone';
+  phase: 'desk' | 'talking' | 'walking' | 'waiting' | 'ambush' | 'attacked' | 'dragged' | 'done';
   timer: number; lineIndex: number; waypoint: number; walking: boolean;
+  /** Her phone light. */
+  lightOn: boolean;
+  /** Where K-6 caught her (blood pool), and how far the drag trail runs east. */
+  killPos: Vec2 | null; dragX: number;
 }
 
 export interface SimState {
