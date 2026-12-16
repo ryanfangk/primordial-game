@@ -31,6 +31,8 @@ Needs Node 22.18+ (the smoke test runs TypeScript directly with Node's type stri
 | R | Reset the testbed |
 | H | Controls guide · Esc pauses |
 
+While you play, the game goes fullscreen and keeps browser shortcuts (Ctrl+R, Ctrl+S, Ctrl+W and the like) from firing. Esc pauses and gives the keyboard back. In Chrome and Edge fullscreen catches nearly every key; other browsers still let Ctrl+W and Ctrl+T through, so the page asks before closing mid-game.
+
 Add `?seed=123` to the URL for a repeatable breaker order and lock frequency.
 
 ## The testbed loop

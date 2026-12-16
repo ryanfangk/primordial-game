@@ -31,9 +31,13 @@ export class Input {
       if (e.button === 2) { this.trackerHeld = true; this.syncTracker(); }
     });
     document.addEventListener('mouseup', (e) => { if (e.button === 2) { this.trackerHeld = false; this.syncTracker(); } });
+    // While playing, swallow every key so browser shortcuts (Ctrl+R, Ctrl+S, Ctrl+F, Alt combos...)
+    // don't fire. Capture phase so nothing else sees them first. Escape still pauses.
     addEventListener('keydown', (e) => {
       if (!this.locked) return;
-      if (['Tab', 'Space', 'ControlLeft', 'ControlRight'].includes(e.code)) e.preventDefault();
+      if (e.code === 'Escape') { document.exitPointerLock(); return; }
+      e.preventDefault();
+      e.stopPropagation();
       if (e.repeat) return;
       this.keys.add(e.code);
       switch (e.code) {
@@ -45,8 +49,8 @@ export class Input {
         case 'KeyR': this.push({ type: 'RESET' }); break;
         case 'KeyH': this.onToggleHelp(); break;
       }
-    });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    }, { capture: true });
+    addEventListener('keyup', (e) => { if (this.locked) e.preventDefault(); this.keys.delete(e.code); });
   }
 
   /** Current sim stage, set by main each frame so U always steps from the real value. */
@@ -56,7 +60,18 @@ export class Input {
     this.push({ type: 'USE_TOOL', playerId: this.playerId, tool: 'tracker', active: this.trackerHeld || this.trackerToggled });
   }
   resetLook() { this.yaw = 0; this.pitch = 0; this.trackerToggled = false; }
-  lock() { void this.canvas.requestPointerLock(); }
+  /**
+   * Start or resume play: fullscreen + Keyboard Lock (Chromium) so even Ctrl+W / Ctrl+T / Ctrl+N reach
+   * the game instead of the browser, then pointer lock. Each step is best-effort.
+   */
+  lock() {
+    const kb = (navigator as Navigator & { keyboard?: { lock?: (codes?: string[]) => Promise<void> } }).keyboard;
+    const goFull = !document.fullscreenElement && document.documentElement.requestFullscreen
+      ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {})
+      : Promise.resolve();
+    void goFull.then(() => { if (document.fullscreenElement && kb?.lock) kb.lock().catch(() => {}); });
+    void Promise.resolve(this.canvas.requestPointerLock()).catch(() => {});
+  }
   private push(c: Command) { this.queue.push(c); }
 
   /** Drain commands for this frame (continuous MOVE + LOOK first, then discrete actions). */

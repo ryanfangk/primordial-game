@@ -33,7 +33,10 @@ view.refreshScreens(sim);
 const overlay = document.getElementById('overlay')!;
 const help = document.getElementById('help')!;
 input.onToggleHelp = () => help.classList.toggle('hidden');
-overlay.addEventListener('click', () => { audio.start(); input.lock(); });
+let playing = false;
+overlay.addEventListener('click', () => { playing = true; audio.start(); input.lock(); });
+// Backstop for shortcuts no page can cancel outside fullscreen (Ctrl+W, Ctrl+T): ask before leaving mid-game.
+addEventListener('beforeunload', (e) => { if (playing) { e.preventDefault(); e.returnValue = ''; } });
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === view.renderer.domElement;
   overlay.classList.toggle('hidden', locked);
