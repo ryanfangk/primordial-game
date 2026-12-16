@@ -1,5 +1,17 @@
 // Entry: fixed-timestep headless sim + Three.js view + Web Audio. Single player ("p1").
 import './style.css';
+
+// Show runtime errors on screen so a blank view is never silent.
+function showError(msg: string) {
+  let el = document.getElementById('fatal');
+  if (!el) { el = document.createElement('pre'); el.id = 'fatal'; document.body.appendChild(el); }
+  el.textContent = `Something went wrong:\n${msg}`;
+}
+addEventListener('error', (e) => showError(String(e.error?.stack ?? e.message)));
+addEventListener('unhandledrejection', (e) => showError(String((e.reason as Error)?.stack ?? e.reason)));
+if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) {
+  document.getElementById('touch-note')!.classList.remove('hidden');
+}
 import { createSim, step } from './sim/index.ts';
 import type { Command, SimEvent } from './sim/types.ts';
 import { GameRenderer } from './render/renderer.ts';
@@ -54,7 +66,7 @@ function loop(now: number) {
   const p = sim.players[PLAYER];
   audio.setListener(p.pos.x, 1.6, p.pos.z, p.yaw);
   audio.update(frameDt);
-  view.frame(sim, frameDt, PLAYER);
+  try { view.frame(sim, frameDt, PLAYER); } catch (err) { showError(String((err as Error).stack ?? err)); return; }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

@@ -38,3 +38,5 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 .card .kicker { color: #7dffb0; letter-spacing: .2em; font-size: 11px; }
 .card p { line-height: 1.5; } .card .small { font-size: 12px; opacity: .7; }
 .cta { margin-top: 18px; padding: 10px; text-align: center; border: 1px solid #7dffb0; color: #7dffb0; }
+#fatal { position: fixed; left: 12px; right: 12px; bottom: 90px; max-height: 40%; overflow: auto; background: rgba(60,0,0,0.92); color: #ffd0c8; padding: 10px; font-size: 12px; white-space: pre-wrap; z-index: 10; }
+.card .warn { color: #ffb070; border-left: 3px solid #ffb070; padding-left: 8px; }
