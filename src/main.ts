@@ -13,14 +13,14 @@ addEventListener('unhandledrejection', (e) => showError(String((e.reason as Erro
 if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) {
   document.getElementById('touch-note')!.classList.remove('hidden');
 }
-import { createSim, step, ringContacts, roomAt, DIFFICULTY } from './sim/index.ts';
-import type { Command, CutsceneId, Difficulty, SimEvent, SimState } from './sim/types.ts';
-import { GameRenderer } from './render/renderer.ts';
-import { Input } from './render/input.ts';
-import { Hud } from './render/hud.ts';
-import { Notebook } from './ui/notebook.ts';
-import { AudioEngine } from './audio/audio.ts';
-import { buildSettingsUI, loadSettings, saveSettings, type Settings } from './ui/settings.ts';
+import { createSim, step, ringContacts, roomAt, DIFFICULTY } from './simulation/index.ts';
+import type { Command, CutsceneId, Difficulty, SimEvent, SimState } from './simulation/state/simulation-state-types.ts';
+import { GameRenderer } from './presentation/scene/game-scene-renderer.ts';
+import { Input } from './input/player-input-controller.ts';
+import { Hud } from './presentation/hud/hud-overlay.ts';
+import { Notebook } from './ui/notebook/notebook-panel.ts';
+import { AudioEngine } from './audio/game-audio-engine.ts';
+import { buildSettingsUI, loadSettings, saveSettings, type Settings } from './ui/settings/settings-menu.ts';
 
 const PLAYER = 'p1';
 const DT = 1 / 60;
@@ -94,7 +94,7 @@ type Shot = { from: [number, number, number]; to: [number, number, number]; look
 const CUTS: Record<CutsceneId | 'wetlab' | 'holding' | 'cold', Shot[]> = {
   intro: [
     { from: [-30, 6.5, 8], to: [-34, 5, 4], look: [-42, 3, -2], look2: [-40, 2.5, -4], dur: 4.5, title: 'The Kessler Annex', caption: 'Saturday, 9:58 AM. Sun through the glass roof, a cafe that smells of coffee.' },
-    { from: [-44, 1.8, -1], to: [-41, 1.7, -2.5], look: [-38, 1.1, -4.7], dur: 4, caption: 'A note on the front desk: "Dr. Vance, gone to fetch Dr. Rostova, back in 5!" The cup beside it is still warm.' },
+    { from: [-44, 1.8, -1], to: [-41, 1.7, -2.5], look: [-38, 1.45, -6.8], dur: 4, caption: 'Nadia, the assistant, waves from the front desk. Her coffee is still steaming.' },
     { from: [-31, 1.7, 0], to: [-27, 1.7, 0], look: [-10, 1.5, 0], dur: 3.5, caption: 'Past the security doors, the corridor lights are off.' },
   ],
   power: [
@@ -241,6 +241,7 @@ function loop(now: number) {
   const cam = { yaw: input.yaw, pitch: input.pitch, x: prev.x + (p.pos.x - prev.x) * alpha, z: prev.z + (p.pos.z - prev.z) * alpha };
   try {
     view.frame(sim, mode === 'playing' || mode === 'cutscene' || mode === 'title' ? frameDt : 0, PLAYER, cam);
+    for (const c of view.takeAmbientSoundCues()) audio.ambientCue(c.kind, c.x, c.y, c.z);
     if (mode !== 'title') hud.update(sim, PLAYER, input.yaw, view.project, frameDt);
   } catch (err) { showError(String((err as Error).stack ?? err)); return; }
   requestAnimationFrame(loop);

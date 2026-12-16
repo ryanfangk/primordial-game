@@ -3,7 +3,7 @@
 What keeps the game smooth, and what to watch as it grows.
 
 ## How it is built
-- **Sim and view are separate.** `src/sim` runs at a fixed 60 steps a second with no Three.js; the renderer only reads its state. Camera position is blended between the last two sim steps and mouse look is applied every frame, so look stays smooth even if the sim step lands unevenly.
+- **Sim and view are separate.** `src/simulation` runs at a fixed 60 steps a second with no Three.js; the renderer only reads its state. Camera position is blended between the last two sim steps and mouse look is applied every frame, so look stays smooth even if the sim step lands unevenly.
 - **Merged geometry.** Every room's props are built with a Kit that merges all boxes and cylinders that share a material into one mesh. A detailed lab bench with vials and pipettes costs a few draw calls, not hundreds.
 - **Fixed light count.** One point light per room plus the sun, the phone torch, the muzzle flash and red emergency lights. Lights are never added or removed during play (that would make Three.js recompile shaders and stutter); they change intensity only, and room lights more than 30 m away are set to 0.
 - **Two shadow casters only:** the sun (atrium) and the phone torch, and only in high quality.

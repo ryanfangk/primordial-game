@@ -2,7 +2,7 @@
 import {
   createSim, step, getFocus, breakerSequenceText, FREQUENCIES, INTERACTABLES, HIDE_SPOTS, PLAYER_START, insidePlayable,
   type Command, type SimEvent, type SimState,
-} from '../src/sim/index.ts';
+} from '../src/simulation/index.ts';
 
 const DT = 1 / 60;
 const fail = (m: string): never => { console.error('FAIL:', m); process.exit(1); };

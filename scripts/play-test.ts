@@ -90,6 +90,16 @@ async function main() {
   checkedIn ? ok('E at the front desk checks in') : fail('front desk check-in did not happen');
   await page.screenshot({ path: `${OUT}/03-checked-in.png` });
 
+  // Nadia greets Julian, then walks off down the corridor to fetch Dr. Rostova.
+  const talking = await page.evaluate(() => (window as any).__paleo.sim.assistant.phase);
+  talking === 'talking' ? ok('Nadia talks to Julian at check-in') : fail(`Nadia is not talking after check-in (${talking})`);
+  await waitGame(page, 13);
+  await page.evaluate(() => { const g = (window as any).__paleo; const p = g.player(); p.pos.x = -42; p.pos.z = 1; g.input.yaw = -Math.PI / 2 - 0.15; g.input.pitch = -0.05; });
+  await waitGame(page, 0.4);
+  const walking = await page.evaluate(() => { const n = (window as any).__paleo.sim.assistant; return { phase: n.phase, x: n.pos.x }; });
+  walking.phase === 'walking' && walking.x > -36 ? ok(`Nadia walks away toward the corridor (x ${walking.x.toFixed(1)})`) : fail(`Nadia did not walk away (${walking.phase}, x ${walking.x.toFixed(1)})`);
+  await page.screenshot({ path: `${OUT}/03b-nadia-leaves.png` });
+
   await useAt(-20, -8, -18.85, -8);
   const armed = await page.evaluate(() => (window as any).__paleo.player().weapons as string[]);
   armed.includes('tranq') ? ok('dart rifle can be picked up in Security') : fail(`no dart rifle after pickup (${armed.join(',')})`);
@@ -138,6 +148,10 @@ async function main() {
   await page.evaluate(() => { const g = (window as any).__paleo; const p = g.player(); p.pos.x = -12; p.pos.z = -3; g.input.yaw = Math.PI * 0.85; g.input.pitch = -0.35; });
   await page.keyboard.press('KeyF'); await waitGame(page, 0.5);
   await page.screenshot({ path: `${OUT}/08-wetlab.png` });
+  // The leaking pipe and its puddle, between the benches.
+  await page.evaluate(() => { const g = (window as any).__paleo; const p = g.player(); p.pos.x = -9.6; p.pos.z = -6.2; g.input.yaw = Math.PI / 2; g.input.pitch = -0.05; });
+  await waitGame(page, 1.2);
+  await page.screenshot({ path: `${OUT}/08b-leaking-pipe.png` });
 
   await page.keyboard.press('KeyU'); await waitGame(page, 0.3);
   await page.keyboard.press('KeyU'); await waitGame(page, 0.6);

@@ -60,17 +60,8 @@ Pressing `U` takes manual control of the stage.
 
 ## Architecture
 
-```
-docs/STORY_AND_WORLD_BIBLE.md   characters, three arcs, normal→uncanny curves, sample logs
-src/sim/      headless, deterministic game state (no three.js / DOM / audio imports)
-  types.ts      Command (MOVE, LOOK, INTERACT, USE_TOOL, COMPLETE_TASK, SOLVE_PUZZLE, SET_STAGE, RESET) and SimEvent unions
-  sim.ts        createSim(seed), step(state, commands, dt) → events; creature AI, puzzles, tracker
-  layout.ts     Calibration Bay geometry and interactables (shared by sim and renderer)
-src/assets/   procedural CanvasTexture PBR maps, modular room kit, Wader + phantom models, handheld tracker
-src/audio/    synthesized Web Audio (footsteps, interactions, tools, pings, creature voices, staged ambience)
-src/render/   Three.js view, input → commands, DOM HUD
-src/main.ts   fixed 60 Hz sim step, render + audio react to events
-```
+Code is grouped by domain (`src/simulation`, `src/presentation`, `src/input`, `src/audio`, `src/ui`) and then by entity or item.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the folder map, naming rules and how to add a creature, item, room or stage.
 
 Co-op readiness: all state lives in `SimState` keyed by `playerId`, changes only through `Command`s,
 and uses a seeded RNG stored in state — so a server can run `step()` and clients can send commands
