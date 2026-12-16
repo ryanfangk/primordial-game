@@ -37,14 +37,14 @@ function solve(seed: number): SimState {
   calm(s);
   tick(s, 30, [{ type: 'MOVE', playerId: 'p1', forward: 1, strafe: 0, sprint: false, crouch: false }]);
   tick(s, 1, [{ type: 'MOVE', playerId: 'p1', forward: 0, strafe: 0, sprint: false, crouch: false }]);
-  use(s, 'keycard'); use(s, 'smg'); use(s, 'clipboard');
+  use(s, 'frontdesk'); use(s, 'tranq'); use(s, 'lanyard'); use(s, 'keycard'); use(s, 'smg'); use(s, 'clipboard');
   const wrong = use(s, `breaker${s.breakerOrder[1]}`);
   if (!wrong.some((e) => e.type === 'puzzle_fail')) fail('wrong breaker accepted');
   for (const b of s.breakerOrder) use(s, `breaker${b}`);
   if (!s.power) fail('power not restored');
   use(s, 'officeDoor'); use(s, 'polaroid');
   while (s.freqIndex !== s.freqTarget) use(s, 'tuner');
-  use(s, 'blastPanel');
+  use(s, 'flame'); use(s, 'blastPanel');
   if (!s.doorsOpen.includes('blast')) fail('blast door stayed shut');
   const p = s.players.p1; p.pos = { x: 29, z: 0 }; p.yaw = -Math.PI / 2;
   tick(s, 120, [{ type: 'MOVE', playerId: 'p1', forward: 1, strafe: 0, sprint: false, crouch: false }]);
@@ -56,6 +56,7 @@ const a = solve(7), b = solve(7);
 if (JSON.stringify(a) !== JSON.stringify(b)) fail('non-deterministic');
 console.log('OK: full solve, deterministic. breakers', breakerSequenceText(a), '| freq', FREQUENCIES[a.freqTarget], '| stage', a.stage,
   '| objectives', Object.values(a.objectives).every(Boolean));
+if (!Object.values(a.objectives).every(Boolean)) fail('not every objective done');
 
 // Random spawn is far from the start for many seeds.
 for (let seed = 1; seed < 40; seed++) {

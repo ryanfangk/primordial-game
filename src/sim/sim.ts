@@ -1,6 +1,6 @@
 // Deterministic, headless simulation. step(state, commands, dt) mutates state and returns events.
 import type {
-  BonusId, Command, CreatureState, HideSpot, ItemId, ObjectiveId, PlayerState, SimEvent, SimState, Stage, Vec2, WeaponId,
+  BonusId, Command, Difficulty, CreatureState, HideSpot, ItemId, ObjectiveId, PlayerState, SimEvent, SimState, Stage, Vec2, WeaponId,
 } from './types.ts';
 import { STAGE_NAMES } from './types.ts';
 import { rand, randRange } from './rng.ts';
@@ -41,16 +41,24 @@ const SMG_FLEE_HITS = 8;
 const FLAME_DRAIN = 14; // fuel per second
 const FLAME_HALF_ANGLE = 0.38;
 
-export function createSim(seed = 1): SimState {
+/** How hard K-6 hunts on each difficulty. Help options (markers, ring, prompts) live in the UI settings. */
+export const DIFFICULTY: Record<Difficulty, { speed: number; sense: number; hurt: number; label: string; desc: string }> = {
+  story: { speed: 0.8, sense: 0.7, hurt: 0.6, label: 'Story', desc: 'K-6 is slower and less alert. Every help on.' },
+  normal: { speed: 1, sense: 1, hurt: 1, label: 'Normal', desc: 'The intended balance.' },
+  hard: { speed: 1.12, sense: 1.25, hurt: 1.3, label: 'Hard', desc: 'K-6 is faster and hears more.' },
+  realism: { speed: 1.12, sense: 1.25, hurt: 1.5, label: 'Realism', desc: 'Hard, and the screen shows almost nothing: no markers, ring or composure bar.' },
+};
+
+export function createSim(seed = 1, difficulty: Difficulty = 'normal'): SimState {
   const s: SimState = {
-    seed, rng: seed | 0, tick: 0, time: 0, stage: 0, manualStage: false,
+    seed, difficulty, rng: seed | 0, tick: 0, time: 0, stage: 0, manualStage: false,
     players: {}, creatures: [],
     phantom: { active: false, pos: { x: 0, z: 0 }, visible: false, relocateTimer: 0, whistleTimer: 6, moving: 0 },
     lure: { active: false, pos: { x: 0, z: 0 }, time: 0 },
     echoes: [],
-    objectives: { keycard: false, office: false, clipboard: false, power: false, frequency: false, exit: false },
+    objectives: { checkin: false, keycard: false, office: false, clipboard: false, power: false, frequency: false, exit: false },
     bonus: { dictaphone: false, tag: false, vial: false, hidden: false },
-    catalog: ['tranq'], taken: [],
+    catalog: ['phone'], taken: [],
     breakerOrder: [0, 1, 2], breakerInput: [],
     freqIndex: 0, freqTarget: 3,
     power: false, doorsOpen: [], complete: false, flicker: 0, cutscenes: [],
@@ -82,11 +90,11 @@ export function addPlayer(s: SimState, id: string): PlayerState {
     intent: { forward: 0, strafe: 0, sprint: false, crouch: false },
     stance: 'walk', speed: 0, noise: 0, strideAcc: 0, composure: 100,
     stamina: 100, exhausted: false, staminaDelay: 0,
-    weapon: 'tranq', weapons: ['tranq'],
+    weapon: 'tranq', weapons: [],
     ammo: { tranq: { ...WEAPONS.tranq.start }, smg: { ...WEAPONS.smg.start }, flame: { ...WEAPONS.flame.start } },
     trigger: false, fireCooldown: 0, reloadTime: 0, firing: false,
-    lures: TUNING.maxLures, flashlight: false, items: [], hidden: null, hideTime: 0,
-    checkpoint: { ...PLAYER_START }, room: 'reception',
+    lures: 0, flashlight: false, items: ['phone', 'carkey'], hidden: null, hideTime: 0,
+    checkpoint: { ...PLAYER_START }, room: 'atrium',
   };
   s.players[id] = p;
   return p;
@@ -160,7 +168,7 @@ export function step(s: SimState, commands: Command[], dt: number): SimEvent[] {
 }
 
 function applyCommand(s: SimState, c: Command, ev: SimEvent[]): void {
-  if (c.type === 'RESET') { Object.assign(s, createSim(s.seed)); ev.push({ type: 'reset' }); return; }
+  if (c.type === 'RESET') { Object.assign(s, createSim(s.seed, s.difficulty)); ev.push({ type: 'reset' }); return; }
   if (c.type === 'SET_STAGE') { s.manualStage = true; setStage(s, c.stage, ev); return; }
   const p = s.players[c.playerId];
   if (!p) return;
@@ -177,6 +185,7 @@ function applyCommand(s: SimState, c: Command, ev: SimEvent[]): void {
     case 'LOOK': p.yaw = wrapAngle(c.yaw); p.pitch = clamp(c.pitch, -1.45, 1.45); break;
     case 'INTERACT': interact(s, p, ev); break;
     case 'TRIGGER':
+      if (!p.weapons.includes(p.weapon)) { if (c.down) ev.push({ type: 'message', text: 'You have no weapon. Hide, or keep moving.', tone: 'warn' }); break; }
       if (c.down && !p.trigger && !p.hidden && p.weapon === 'tranq') fireTranq(s, p, ev);
       p.trigger = c.down;
       break;
@@ -244,6 +253,21 @@ function interact(s: SimState, p: PlayerState, ev: SimEvent[]): void {
   const it = INTERACTABLES.find((x) => x.id === id);
   if (!it) return;
   switch (id) {
+    case 'frontdesk':
+      give(s, p, 'badge', ev); addCatalog(s, 'badge', ev);
+      ev.push({ type: 'message', text: 'A sticky note on your visitor pass: "Gone to fetch Dr. Rostova, back in 5! Nadia." Her coffee is still warm.', tone: 'info' });
+      complete(s, p, 'checkin', ev);
+      break;
+    case 'lanyard':
+      give(s, p, 'lanyard', ev);
+      ev.push({ type: 'message', text: "Nadia's lanyard, torn at the clip.", tone: 'warn' });
+      break;
+    case 'tranq':
+      give(s, p, 'tranq', ev);
+      if (!p.weapons.includes('tranq')) p.weapons.push('tranq');
+      p.weapon = 'tranq'; ev.push({ type: 'weapon', weapon: 'tranq' });
+      ev.push({ type: 'message', text: 'Dart rifle, 4 darts. Left click to fire, R to reload. A hit puts K-6 down for a while.', tone: 'good' });
+      break;
     case 'keycard':
       give(s, p, 'keycard', ev);
       ev.push({ type: 'message', text: 'Security keycard. It opens the Director\'s Office.', tone: 'good' });
@@ -275,7 +299,7 @@ function interact(s: SimState, p: PlayerState, ev: SimEvent[]): void {
     case 'supply-reception': case 'supply-electrical':
       for (const w of p.weapons) p.ammo[w].reserve = WEAPONS[w].maxReserve;
       p.ammo.flame.mag = Math.max(p.ammo.flame.mag, p.weapons.includes('flame') ? 100 : p.ammo.flame.mag);
-      p.lures = TUNING.maxLures;
+      p.lures = TUNING.maxLures; addCatalog(s, 'lure', ev);
       ev.push({ type: 'interact', id, ok: true }, { type: 'refill' });
       ev.push({ type: 'message', text: 'Restocked ammunition, fuel and lures.', tone: 'info' });
       break;
@@ -450,7 +474,7 @@ function fireSmg(s: SimState, p: PlayerState, ev: SimEvent[]) {
 
 function updateFlame(s: SimState, p: PlayerState, dt: number, ev: SimEvent[]) {
   const a = p.ammo.flame;
-  const want = p.trigger && p.weapon === 'flame' && p.reloadTime <= 0 && !p.hidden;
+  const want = p.trigger && p.weapon === 'flame' && p.weapons.includes('flame') && p.reloadTime <= 0 && !p.hidden;
   if (want && a.mag <= 0) {
     p.trigger = false;
     if (a.reserve > 0) startReload(p, ev);
@@ -512,7 +536,7 @@ function updatePlayer(s: SimState, p: PlayerState, dt: number, ev: SimEvent[]): 
     return;
   }
 
-  if (p.weapon === 'smg' && p.trigger && p.fireCooldown <= 0 && p.reloadTime <= 0) fireSmg(s, p, ev);
+  if (p.weapon === 'smg' && p.weapons.includes('smg') && p.trigger && p.fireCooldown <= 0 && p.reloadTime <= 0) fireSmg(s, p, ev);
   updateFlame(s, p, dt, ev);
 
   const { forward, strafe, sprint, crouch } = p.intent;
@@ -604,6 +628,7 @@ function updateCreature(s: SimState, c: CreatureState, dt: number, ev: SimEvent[
   const p = nearestPlayer(s, c.pos);
   if (!p) return;
   const dP = dist(c.pos, p.pos);
+  const D = DIFFICULTY[s.difficulty];
   c.observed = !p.hidden && playerSees(s, p, c.pos, 26, 0.6);
   c.pain = Math.max(0, c.pain - dt * 0.6);
 
@@ -653,11 +678,11 @@ function updateCreature(s: SimState, c: CreatureState, dt: number, ev: SimEvent[
         const inFov = fwd.x * toP.x + fwd.z * toP.z > Math.cos(TUNING.sightFov / 2);
         const room = roomAt(p.pos);
         const dark = room ? !roomLit(room, s.power) && !p.flashlight : false;
-        const range = TUNING.sightRange * (p.stance === 'crouch' ? 0.6 : 1) * (dark ? 0.65 : 1);
+        const range = D.sense * TUNING.sightRange * (p.stance === 'crouch' ? 0.6 : 1) * (dark ? 0.65 : 1);
         const clear = dP < TUNING.lightRange && lineClear(c.pos, p.pos, boxes);
         const sees = dP < range && (inFov || dP < 2.5) && clear;
         const light = p.flashlight && clear; // any line of sight to a lit flashlight
-        const hears = p.noise > 0 && dP < p.noise * TUNING.hearingRange;
+        const hears = p.noise > 0 && dP < p.noise * TUNING.hearingRange * D.sense;
         if (sees) {
           if (c.mode !== 'stalk' && c.mode !== 'hesitate') {
             setMode(c, 'hesitate', s.stage === 1 ? 1.3 : 0.9);
@@ -686,6 +711,7 @@ function updateCreature(s: SimState, c: CreatureState, dt: number, ev: SimEvent[
     const S = TUNING.creatureSpeed;
     speed = c.mode === 'stalk' ? S.stalk : c.mode === 'flee' ? S.flee : c.mode === 'search' ? S.search
       : c.mode === 'investigate' || c.mode === 'lured' ? S.investigate : c.mode === 'recover' ? 1.2 : S.wander;
+    speed *= D.speed;
     if (c.mode === 'stalk' && dP < 9) c.target = { ...p.pos };
     if (c.mode === 'recover' && dP < 8) {
       const away = { x: c.pos.x - p.pos.x, z: c.pos.z - p.pos.z };
@@ -722,7 +748,7 @@ function updateCreature(s: SimState, c: CreatureState, dt: number, ev: SimEvent[
   // Found you in your hiding place.
   if (hidden && c.mode === 'search' && dist(c.pos, hidden.exit) < 1.4) {
     p.hidden = null; p.pos = { ...hidden.exit };
-    p.composure -= TUNING.foundComposure;
+    p.composure -= TUNING.foundComposure * DIFFICULTY[s.difficulty].hurt;
     c.huntSpot = null; setMode(c, 'recover', TUNING.recoverTime);
     ev.push({ type: 'hide', playerId: p.id, on: false, spot: hidden.id });
     ev.push({ type: 'found', playerId: p.id, x: c.pos.x, z: c.pos.z }, { type: 'startle', playerId: p.id, x: c.pos.x, z: c.pos.z });
@@ -735,7 +761,7 @@ function updateCreature(s: SimState, c: CreatureState, dt: number, ev: SimEvent[
   // Contact: non-lethal startle, composure loss, knockback.
   const touching = !p.hidden && dP < TUNING.contactDist && p.height < 0.9;
   if (touching && ['stalk', 'investigate', 'wander', 'search', 'listen', 'hesitate'].includes(c.mode)) {
-    p.composure -= TUNING.contactComposure;
+    p.composure -= TUNING.contactComposure * D.hurt;
     const away = { x: (p.pos.x - c.pos.x) / Math.max(dP, 1e-3), z: (p.pos.z - c.pos.z) / Math.max(dP, 1e-3) };
     moveCircle(p.pos, away.x * 1.2, away.z * 1.2, TUNING.playerRadius, boxes);
     setMode(c, 'recover', TUNING.recoverTime);

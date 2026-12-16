@@ -4,8 +4,9 @@ import type { BonusId, ItemId, ObjectiveId } from './types.ts';
 export interface ObjectiveDef { id: ObjectiveId; text: string; room: string; target: string }
 /** The checklist you start with. They are hints, and can be done in any order that works. */
 export const OBJECTIVES: ObjectiveDef[] = [
-  { id: 'keycard', text: 'Search the Security Office for a keycard', room: 'Security Office', target: 'keycard' },
-  { id: 'office', text: "Get into the Director's Office at the east end", room: "Director's Office", target: 'polaroid' },
+  { id: 'checkin', text: 'Check in at the front desk for your 10:00 with Dr. Rostova', room: 'Atrium', target: 'frontdesk' },
+  { id: 'keycard', text: 'Nobody came back. Find a staff keycard in the Security Office', room: 'Security Office', target: 'keycard' },
+  { id: 'office', text: "Look for Dr. Rostova in her office at the east end", room: "Director's Office", target: 'polaroid' },
   { id: 'clipboard', text: 'Find the breaker restart order (maintenance takes breaks)', room: 'Break Room', target: 'clipboard' },
   { id: 'power', text: 'Restore power at the breakers in Electrical', room: 'Electrical', target: 'breaker1' },
   { id: 'frequency', text: 'Tune the containment lock in the Server Room', room: 'Server Room', target: 'tuner' },
@@ -15,13 +16,13 @@ export const OBJECTIVES: ObjectiveDef[] = [
 export interface BonusDef { id: BonusId; text: string; hint: string }
 /** Bonus tasks show as blanks until you stumble on them. */
 export const BONUSES: BonusDef[] = [
-  { id: 'dictaphone', text: "Recover Dr. Varga's dictaphone", hint: 'Somewhere cold.' },
+  { id: 'dictaphone', text: "Find Nadia's dictaphone", hint: 'Somewhere cold.' },
   { id: 'tag', text: "Take K-6's specimen tag from its pen", hint: 'Where it was kept.' },
   { id: 'vial', text: 'Find the potentiator vial', hint: 'A bench in the wet lab.' },
   { id: 'hidden', text: 'Stay hidden while K-6 passes close by', hint: 'Lockers, desks, tables.' },
 ];
 
-export type Shape = 'card' | 'photo' | 'clipboard' | 'recorder' | 'tag' | 'vial' | 'smg' | 'flamer';
+export type Shape = 'phone' | 'key' | 'lanyard' | 'rifle' | 'card' | 'photo' | 'clipboard' | 'recorder' | 'tag' | 'vial' | 'smg' | 'flamer';
 export interface ItemDef {
   id: ItemId; name: string; shape: Shape; desc: string;
   /** Text printed on the item itself. `{freq}` and `{breakers}` are filled from the run's seed. */
@@ -29,10 +30,35 @@ export interface ItemDef {
   clue?: string;
 }
 export const ITEMS: Record<ItemId, ItemDef> = {
+  phone: {
+    id: 'phone', name: 'Your phone', shape: 'phone',
+    desc: 'Torch on [F]. One voicemail, 09:48, from Dr. Rostova: "Julian, it\'s Elena. Something has happened downstairs. Stay in the atrium, whatever you hear. I\'ll come up to you." No signal since.',
+    front: ['09:58', 'SAT 13 JUNE', 'No service', '1 voicemail'], back: ['J. VANCE'],
+  },
+  carkey: {
+    id: 'carkey', name: 'Car key', shape: 'key',
+    desc: 'Your rental car is in visitor bay 4 upstairs. The fob still has the rental company tag.',
+    front: ['BAY 4'], back: [''],
+  },
+  badge: {
+    id: 'badge', name: 'Visitor pass', shape: 'card',
+    desc: 'Left on the front desk with a sticky note: "Dr. Vance, gone to fetch Dr. Rostova, back in 5! Help yourself to coffee. Nadia". It opens nothing past the atrium.',
+    front: ['VISITOR', 'DR. J. VANCE', '10:00 E. ROSTOVA', 'SAT 13 JUN'], back: ['Escort required', 'beyond this point'],
+  },
+  lanyard: {
+    id: 'lanyard', name: "Nadia's lanyard", shape: 'lanyard',
+    desc: 'Torn at the clip. The card reads NADIA OKAFOR, EXECUTIVE ASSISTANT. There is a smear of something on the strap.',
+    front: ['N. OKAFOR', 'EXEC. ASSISTANT'], back: ['Kessler Annex'],
+  },
+  tranq: {
+    id: 'tranq', name: 'Dart rifle', shape: 'rifle',
+    desc: 'Single-shot tranquilizer rifle from the guard armory. Each dart puts K-6 down for about 20 seconds. Very little ammo.',
+    front: ['SEDATIVE DARTS', 'CAL. 11MM'], back: [''],
+  },
   keycard: {
     id: 'keycard', name: 'Security keycard', shape: 'card',
     desc: 'Level B access card. Opens locked offices on this floor.',
-    front: ['KESSLER ANNEX', 'LEVEL B ACCESS', 'M. VARGA', 'DIRECTOR'], back: ['If found, return to', 'Security, Sub-level B', 'MAG STRIPE ▮▮▮▮▮▮▮▮▮'],
+    front: ['KESSLER ANNEX', 'LEVEL B ACCESS', 'T. REYES', 'SECURITY'], back: ['If found, return to', 'Security, Sub-level B', 'MAG STRIPE ▮▮▮▮▮▮▮▮▮'],
   },
   polaroid: {
     id: 'polaroid', name: 'Photo of pen 2', shape: 'photo',
@@ -47,9 +73,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     clue: 'The breaker restart order is on the top sheet.',
   },
   dictaphone: {
-    id: 'dictaphone', name: "Dr. Varga's dictaphone", shape: 'recorder',
-    desc: '"Day 44. K-6 no longer reacts to the feeding bell. It reacts to the light above the bell. It learned the light means someone is there. Keep the corridor dark at night."',
-    front: ['VARGA', 'TAPE 3'], back: ['DO NOT ERASE'],
+    id: 'dictaphone', name: "Nadia's dictaphone", shape: 'recorder',
+    desc: 'Nadia\'s voice, whispering: "09:55. Tomas says stay in here with the freezers. It took Priya in the wet lab. It hunts the light, Tomas, turn your torch off, turn it OFF..." The tape runs on in silence.',
+    front: ['N. OKAFOR', 'MEMOS'], back: ['DO NOT ERASE'],
   },
   tag: {
     id: 'tag', name: 'Specimen tag K-6', shape: 'tag',
@@ -93,6 +119,10 @@ export const CATALOG: CatalogDef[] = [
     desc: 'Only seen when things feel wrong. It is never where you look twice, and it never shows on any sensor that matters.',
     traits: ['Vanishes when approached.', 'Whistles.', 'May not be real.'],
   },
+  { id: 'phone', kind: 'object', name: 'Your phone', desc: 'Torch, clock, one voicemail. No signal underground.' },
+  { id: 'badge', kind: 'object', name: 'Visitor pass', desc: 'Your name, a 10:00 meeting with Dr. Rostova, and "escort required".' },
+  { id: 'lanyard', kind: 'object', name: "Nadia's lanyard", desc: ITEMS.lanyard.desc },
+  { id: 'remains', kind: 'object', name: 'Remains', desc: 'Someone who worked here. K-6 got to them before you did.' },
   { id: 'tranq', kind: 'object', name: 'Dart rifle', desc: 'Single-shot tranquilizer rifle. Little ammo, long sedation.' },
   { id: 'smg', kind: 'object', name: 'Stun SMG', desc: 'Rubber rounds, lots of them. Short effect and loud.' },
   { id: 'flame', kind: 'object', name: 'Thermal deterrent', desc: 'Short reach, burns fuel fast. Makes K-6 flee at once.' },

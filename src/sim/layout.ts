@@ -15,22 +15,25 @@ export interface Room {
   /** Lit before / after power comes back (windows count as lit). */
   litBefore: boolean; litAfter: boolean;
   sunlit?: boolean;
+  /** What the room is for, and the state K-6 left it in. Drives furnishing and damage. */
+  purpose: string;
+  condition: 'pristine' | 'used' | 'disturbed' | 'ravaged';
 }
 
 export const ROOMS: Room[] = [
-  { id: 'reception', name: 'Reception', minX: -40, maxX: -28, minZ: -6, maxZ: 6, litBefore: true, litAfter: true, sunlit: true },
-  { id: 'corridor', name: 'Main Corridor', minX: -28, maxX: 28, minZ: -1.5, maxZ: 1.5, litBefore: false, litAfter: true },
-  { id: 'security', name: 'Security Office', minX: -28, maxX: -18, minZ: -11.5, maxZ: -1.5, litBefore: true, litAfter: true },
-  { id: 'wetlab', name: 'Wet Lab A', minX: -18, maxX: -4, minZ: -11.5, maxZ: -1.5, litBefore: false, litAfter: true },
-  { id: 'holding', name: 'Specimen Holding', minX: -4, maxX: 10, minZ: -11.5, maxZ: -1.5, litBefore: false, litAfter: false },
-  { id: 'server', name: 'Server Room', minX: 10, maxX: 20, minZ: -11.5, maxZ: -1.5, litBefore: false, litAfter: true },
-  { id: 'office', name: "Director's Office", minX: 20, maxX: 28, minZ: -11.5, maxZ: -1.5, litBefore: false, litAfter: true },
-  { id: 'lockers', name: 'Locker Room', minX: -28, maxX: -18, minZ: 1.5, maxZ: 11.5, litBefore: true, litAfter: true, sunlit: true },
-  { id: 'cold', name: 'Cold Storage', minX: -18, maxX: -8, minZ: 1.5, maxZ: 11.5, litBefore: false, litAfter: false },
-  { id: 'break', name: 'Break Room', minX: -8, maxX: 2, minZ: 1.5, maxZ: 11.5, litBefore: true, litAfter: true, sunlit: true },
-  { id: 'electrical', name: 'Electrical', minX: 2, maxX: 14, minZ: 1.5, maxZ: 11.5, litBefore: false, litAfter: true },
-  { id: 'decon', name: 'Decontamination', minX: 14, maxX: 28, minZ: 1.5, maxZ: 11.5, litBefore: false, litAfter: true },
-  { id: 'lift', name: 'Goods Lift', minX: 28, maxX: 34, minZ: -3, maxZ: 3, litBefore: false, litAfter: true },
+  { id: 'atrium', name: 'Atrium', minX: -48, maxX: -28, minZ: -10, maxZ: 10, litBefore: true, litAfter: true, sunlit: true, purpose: 'Public entrance, visitor check-in and cafe', condition: 'pristine' },
+  { id: 'corridor', name: 'Main Corridor', minX: -28, maxX: 28, minZ: -1.5, maxZ: 1.5, litBefore: false, litAfter: true, purpose: 'Spine joining every room', condition: 'used' },
+  { id: 'security', name: 'Security Office', minX: -28, maxX: -18, minZ: -11.5, maxZ: -1.5, litBefore: true, litAfter: true, purpose: 'Guard post, camera monitors and armory', condition: 'disturbed' },
+  { id: 'wetlab', name: 'Wet Lab A', minX: -18, maxX: -4, minZ: -11.5, maxZ: -1.5, litBefore: false, litAfter: true, purpose: 'Sample prep and sedative mixing', condition: 'ravaged' },
+  { id: 'holding', name: 'Specimen Holding', minX: -4, maxX: 10, minZ: -11.5, maxZ: -1.5, litBefore: false, litAfter: false, purpose: 'Three specimen pens behind bars', condition: 'ravaged' },
+  { id: 'server', name: 'Server Room', minX: 10, maxX: 20, minZ: -11.5, maxZ: -1.5, litBefore: false, litAfter: true, purpose: 'Facility systems and the containment lock', condition: 'used' },
+  { id: 'office', name: "Director's Office", minX: 20, maxX: 28, minZ: -11.5, maxZ: -1.5, litBefore: false, litAfter: true, purpose: "Dr. Rostova's office", condition: 'disturbed' },
+  { id: 'lockers', name: 'Locker Room', minX: -28, maxX: -18, minZ: 1.5, maxZ: 11.5, litBefore: true, litAfter: true, sunlit: true, purpose: 'Staff changing room', condition: 'pristine' },
+  { id: 'cold', name: 'Cold Storage', minX: -18, maxX: -8, minZ: 1.5, maxZ: 11.5, litBefore: false, litAfter: false, purpose: 'Sample freezers', condition: 'ravaged' },
+  { id: 'break', name: 'Break Room', minX: -8, maxX: 2, minZ: 1.5, maxZ: 11.5, litBefore: true, litAfter: true, sunlit: true, purpose: 'Staff kitchen', condition: 'used' },
+  { id: 'electrical', name: 'Electrical', minX: 2, maxX: 14, minZ: 1.5, maxZ: 11.5, litBefore: false, litAfter: true, purpose: 'Building power', condition: 'used' },
+  { id: 'decon', name: 'Decontamination', minX: 14, maxX: 28, minZ: 1.5, maxZ: 11.5, litBefore: false, litAfter: true, purpose: 'Sterilising specimens and staff', condition: 'disturbed' },
+  { id: 'lift', name: 'Goods Lift', minX: 28, maxX: 34, minZ: -3, maxZ: 3, litBefore: false, litAfter: true, purpose: 'Goods lift: the way out', condition: 'pristine' },
 ];
 
 export function roomAt(p: Vec2): Room | null {
@@ -68,7 +71,7 @@ hwall(1.5, -28, 28, [{ c: -23, w: 1.6 }, { c: -13, w: 1.6 }, { c: -3, w: 2.4 }, 
 vwall(-18, -11.5, -1.5); vwall(-4, -11.5, -1.5, [{ c: -4.5, w: 1.6 }]); vwall(10, -11.5, -1.5); vwall(20, -11.5, -1.5);
 vwall(-18, 1.5, 11.5, [{ c: 7, w: 1.6 }]); vwall(-8, 1.5, 11.5); vwall(2, 1.5, 11.5, [{ c: 8, w: 1.6 }]); vwall(14, 1.5, 11.5);
 vwall(-28, -11.5, -1.5); vwall(-28, 1.5, 11.5);
-vwall(-40, -6, 6, [], 'airlock'); hwall(-6, -40, -28); hwall(6, -40, -28, [], 'receptionS');
+vwall(-48, -10, 10, [], 'airlock'); hwall(-10, -48, -28, [], 'atriumN'); hwall(10, -48, -28, [], 'receptionS');
 vwall(28, -11.5, -1.5); vwall(28, 1.5, 11.5);
 hwall(-3, 28, 34); hwall(3, 28, 34); vwall(34, -3, 3, [], 'liftE');
 
@@ -77,8 +80,9 @@ export const WALLS: Box[] = walls;
 /** Windows are openings in the render only (glass); collision keeps the wall solid. */
 export interface WindowDef { wall: 'outerS' | 'receptionS'; z: number; minX: number; maxX: number; sill: number; head: number; }
 export const WINDOWS: WindowDef[] = [
-  { wall: 'receptionS', z: 6, minX: -38.5, maxX: -35, sill: 0.8, head: 2.7 },
-  { wall: 'receptionS', z: 6, minX: -34, maxX: -30.5, sill: 0.8, head: 2.7 },
+  { wall: 'receptionS', z: 10, minX: -47.2, maxX: -42.2, sill: 0.25, head: 3.0 },
+  { wall: 'receptionS', z: 10, minX: -41.8, maxX: -36.8, sill: 0.25, head: 3.0 },
+  { wall: 'receptionS', z: 10, minX: -36.4, maxX: -31.4, sill: 0.25, head: 3.0 },
   { wall: 'outerS', z: 11.5, minX: -27, maxX: -19, sill: 2.1, head: 2.85 },
   { wall: 'outerS', z: 11.5, minX: -7.2, maxX: -3.4, sill: 0.9, head: 2.7 },
   { wall: 'outerS', z: 11.5, minX: -2.6, maxX: 1.2, sill: 0.9, head: 2.7 },
@@ -96,11 +100,16 @@ export interface Prop { kind: string; box: Box; rot?: number; }
 const P = (kind: string, minX: number, maxX: number, minZ: number, maxZ: number, height: number, rot?: number): Prop =>
   ({ kind, rot, box: { minX, maxX, minZ, maxZ, height, id: kind } });
 export const PROPS: Prop[] = [
-  // Reception
-  P('counter', -34, -31, -3.6, -2.6, 1.1),
-  P('bench', -38, -34.5, -5.75, -5.2, 0.48),
-  P('plant', -39.6, -39, 4.9, 5.5, 1.3),
-  P('supply', -39.75, -39.15, -1.1, 0.1, 1.9, Math.PI / 2),
+  // Atrium: front desk facing the entrance, cafe kiosk, planters, benches, sculpture plinth
+  P('frontdesk', -40, -36, -6.4, -5.2, 1.1),
+  P('kiosk', -34, -30.6, 6.6, 8.4, 1.1),
+  P('cafetable', -38.6, -37.6, 6.9, 7.9, 0.75), P('cafetable', -40.8, -39.8, 4.4, 5.4, 0.75),
+  P('planter', -46.6, -45.4, -8.8, -7.6, 1.6), P('planter', -46.6, -45.4, 7.6, 8.8, 1.6),
+  P('planter', -31.2, -30, -8.8, -7.6, 1.6),
+  P('bench', -44.5, -41.5, 2.6, 3.2, 0.48), P('bench', -44.5, -41.5, -3.2, -2.6, 0.48),
+  P('plinth', -37.6, -35.4, -1.1, 1.1, 0.7),
+  P('brochures', -46.9, -46.4, -4.6, -3.6, 1.4),
+  P('supply', -28.75, -28.15, -9.4, -8.2, 1.9, -Math.PI / 2),
   // Security office
   P('secdesk', -26.2, -21.8, -11.2, -10.1, 0.8),
   P('armory', -18.85, -18.15, -9.2, -6.8, 2.0, -Math.PI / 2),
@@ -167,7 +176,7 @@ export const STATIC_BOXES: Box[] = collidables(DOORS.map((d) => d.id));
 /** True if a point is somewhere a body may legally stand (inside some room). */
 export function insidePlayable(p: Vec2): boolean { return roomAt(p) !== null; }
 
-export const PLAYER_START: Vec2 = { x: -36, z: 0 };
+export const PLAYER_START: Vec2 = { x: -46, z: 0 };
 export const PLAYER_START_YAW = -Math.PI / 2; // facing east, down the corridor
 export const EXIT_X = 30;
 export const CREATURE_SPAWNS: Vec2[] = [
@@ -175,10 +184,13 @@ export const CREATURE_SPAWNS: Vec2[] = [
 ];
 
 export const INTERACTABLES: Interactable[] = [
-  { id: 'supply-reception', pos: { x: -38.7, z: -0.5 }, label: 'Restock from the supply cabinet', room: 'reception' },
+  { id: 'frontdesk', pos: { x: -38, z: -4.7 }, label: 'Check in at the front desk', room: 'atrium' },
+  { id: 'supply-reception', pos: { x: -29.3, z: -8.8 }, label: 'Restock from the equipment cabinet', room: 'atrium' },
+  { id: 'lanyard', pos: { x: -16, z: 0.9 }, label: "Pick up the lanyard", room: 'corridor' },
   { id: 'keycard', pos: { x: -23.5, z: -10.3 }, label: 'Take the security keycard', room: 'security' },
-  { id: 'smg', pos: { x: -18.85, z: -8 }, label: 'Take the stun SMG', room: 'security' },
-  { id: 'flame', pos: { x: -20, z: 10.9 }, label: 'Take the thermal deterrent', room: 'lockers' },
+  { id: 'tranq', pos: { x: -18.85, z: -8 }, label: 'Take the dart rifle', room: 'security' },
+  { id: 'smg', pos: { x: -13.5, z: 9.3 }, label: 'Take the stun SMG', room: 'cold' },
+  { id: 'flame', pos: { x: 26.3, z: 5 }, label: 'Take the thermal deterrent', room: 'decon' },
   { id: 'vial', pos: { x: -9, z: -8 }, label: 'Take the sample vial', room: 'wetlab' },
   { id: 'tag', pos: { x: 3, z: -10 }, label: "Take K-6's specimen tag", room: 'holding' },
   { id: 'polaroid', pos: { x: 24.6, z: -9.1 }, label: 'Take the photo', room: 'office' },
@@ -212,8 +224,9 @@ export const NAV_POINTS: Vec2[] = [
   // corridor
   ...Array.from({ length: 19 }, (_, i) => ({ x: -27 + i * 3, z: 0 })),
   ...[-23, -13, -11, -3, 3, 8, 21, 24].map((x) => ({ x, z: 0 })),
-  // reception
-  { x: -36, z: 0 }, { x: -30, z: 0 }, { x: -36, z: 3.5 }, { x: -36, z: -1.5 }, { x: -30, z: -4 }, { x: -30, z: 4 },
+  // atrium
+  { x: -46, z: 0 }, { x: -42, z: 0 }, { x: -39, z: 0 }, { x: -33, z: 0 }, { x: -30, z: 0 }, { x: -42, z: -6 }, { x: -42, z: 6 },
+  { x: -36, z: -3.5 }, { x: -36, z: 3.5 }, { x: -33, z: -6 }, { x: -36.5, z: 8.6 }, { x: -46, z: -5.5 }, { x: -46, z: 5.5 }, { x: -30, z: 4.5 },
   // door approaches (both sides)
   { x: -23, z: -2.7 }, { x: -23, z: 2.7 }, { x: -11, z: -2.7 }, { x: -13, z: 2.7 }, { x: 3, z: -2.7 }, { x: -3, z: 2.7 },
   { x: 15, z: -2.7 }, { x: 8, z: 2.7 }, { x: 24, z: -2.7 }, { x: 21, z: 2.7 },

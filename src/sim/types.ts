@@ -7,8 +7,9 @@ export const STAGE_NAMES = ['Normal', 'Slightly Off', 'Uncanny'] as const;
 export type Stance = 'walk' | 'sprint' | 'crouch';
 export type WeaponId = 'tranq' | 'smg' | 'flame';
 export type ToolId = 'flashlight' | 'lure';
-export type ItemId = 'keycard' | 'polaroid' | 'clipboard' | 'dictaphone' | 'tag' | 'vial' | 'smg' | 'flame';
-export type ObjectiveId = 'keycard' | 'office' | 'clipboard' | 'power' | 'frequency' | 'exit';
+export type Difficulty = 'story' | 'normal' | 'hard' | 'realism';
+export type ItemId = 'phone' | 'carkey' | 'badge' | 'tranq' | 'lanyard' | 'keycard' | 'polaroid' | 'clipboard' | 'dictaphone' | 'tag' | 'vial' | 'smg' | 'flame';
+export type ObjectiveId = 'checkin' | 'keycard' | 'office' | 'clipboard' | 'power' | 'frequency' | 'exit';
 export type BonusId = 'dictaphone' | 'tag' | 'vial' | 'hidden';
 export type PuzzleId = 'breakers' | 'frequency';
 export type CutsceneId = 'intro' | 'power' | 'office' | 'ending';
@@ -134,6 +135,7 @@ export interface HideSpot { id: string; kind: 'locker' | 'desk'; pos: Vec2; exit
 
 export interface SimState {
   seed: number;
+  difficulty: Difficulty;
   rng: number;
   tick: number;
   time: number;
