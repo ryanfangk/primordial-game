@@ -88,10 +88,11 @@ def tube(name, pts, rkeys, n=40, ring=20, up=V((0, 0, 1))):
     parts.append(new_obj(name, bm))
 
 TH = 1.2 if SCALY else 1.0
+TL = 1.22 if SCALY else 1.0
 for s in (1, -1):
     # leg: muscular thigh, knee forward, calf, long metatarsus, toes
     tube('leg', [(0.10, .07 * s, .84), (0.07, .12 * s, .76), (0.21, .165 * s, .57), (0.12, .165 * s, .40), (0.0, .16 * s, .22), (0.06, .16 * s, .055)],
-         [(0, (.12 * TH, .15 * TH)), (0.16, (.13 * TH, .16 * TH)), (0.3, (.085 * TH, .10 * TH)), (0.4, (.055, .06)), (0.5, (.06, .07)), (0.62, (.04, .045)), (0.72, (.028, .03)), (0.88, (.026, .028)), (1, (.03, .03))], n=70, ring=24, up=V((0, 1, 0)))
+         [(0, (.12 * TH, .15 * TH)), (0.16, (.13 * TH, .16 * TH)), (0.3, (.085 * TH, .10 * TH)), (0.4, (.055 * TL, .06 * TL)), (0.5, (.06 * TL, .07 * TL)), (0.62, (.04 * TL, .045 * TL)), (0.72, (.028 * TL, .03 * TL)), (0.88, (.026, .028)), (1, (.03, .03))], n=70, ring=24, up=V((0, 1, 0)))
     tube('toe3', [(0.06, .16 * s, .055), (0.15, .165 * s, .035), (0.24, .17 * s, .022)], [(0, .03), (0.5, .02), (1, .014)], up=V((0, 1, 0)))
     tube('toe4', [(0.06, .17 * s, .055), (0.13, .2 * s, .032), (0.20, .215 * s, .02)], [(0, .026), (0.5, .018), (1, .012)], up=V((0, 1, 0)))
     tube('toe2', [(0.05, .14 * s, .06), (0.095, .125 * s, .085), (0.125, .12 * s, .1)], [(0, .026), (0.6, .02), (1, .017)], up=V((0, 1, 0)))
@@ -101,6 +102,13 @@ for s in (1, -1):
          [(0, (.06, .07)), (0.2, (.05, .055)), (0.45, (.034, .036)), (0.7, (.03, .028)), (1, (.024, .02))], n=50, ring=18, up=V((0, 1, 0)))
     for fx, fy, fz in ((0.82, .185, .50), (0.845, .205, .518), (0.80, .222, .54)):
         tube('finger', [(0.71, .2 * s, .565), ((0.71 + fx) / 2, ((0.2 + fy) / 2) * s, (0.565 + fz) / 2 + .01), (fx, fy * s, fz)], [(0, .014), (1, .009)], n=14, ring=10, up=V((0, 1, 0)))
+
+if SCALY:
+    # big thigh muscle blending the leg into the hip
+    for s in (1, -1):
+        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=1)
+        bmesh.ops.transform(bm, matrix=Matrix.Translation((0.11, .105 * s, .74)) @ Matrix.Rotation(-.35, 4, 'Y') @ Matrix.Diagonal((.17, .085, .15, 1)), verts=bm.verts)
+        parts.append(new_obj('thighmuscle', bm))
 
 # ---- merge everything into one organic surface ----
 for o in parts: o.select_set(True)
@@ -229,7 +237,7 @@ L.new(col, b.inputs['Base Color'])
 h = N.new('ShaderNodeMath'); h.operation = 'ADD'; L.new(fine.outputs['Distance'], h.inputs[0]); L.new(big.outputs['Distance'], h.inputs[1])
 wr = N.new('ShaderNodeTexWave'); wr.inputs['Scale'].default_value = 60; wr.inputs['Distortion'].default_value = 12; L.new(tc, wr.inputs['Vector'])
 h2 = N.new('ShaderNodeMath'); h2.operation = 'MULTIPLY_ADD'; L.new(wr.outputs['Fac'], h2.inputs[0]); h2.inputs[1].default_value = 0.25; L.new(h.outputs[0], h2.inputs[2])
-bump = N.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.6; bump.inputs['Distance'].default_value = 0.003
+bump = N.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.9 if SCALY else 0.6; bump.inputs['Distance'].default_value = 0.003
 L.new(h2.outputs[0], bump.inputs['Height']); L.new(bump.outputs['Normal'], b.inputs['Normal'])
 if SCALY:
     # glowing cyan veins: a warped cell-edge network, only on the neck, shoulders and front flank
@@ -249,7 +257,8 @@ if SCALY:
     def band_x(a, b2):
         r = N.new('ShaderNodeMapRange'); L.new(sepo.outputs['X'], r.inputs['Value'])
         r.inputs['From Min'].default_value = a; r.inputs['From Max'].default_value = b2; return r.outputs['Result']
-    m1 = N.new('ShaderNodeMath'); m1.operation = 'MULTIPLY'; L.new(band_x(0.1, 0.55), m1.inputs[0]); L.new(band_x(1.2, 1.02), m1.inputs[1])
+    m0 = N.new('ShaderNodeMath'); m0.operation = 'MULTIPLY'; L.new(band_x(0.35, 0.7), m0.inputs[0]); L.new(band_x(1.18, 1.0), m0.inputs[1])
+    m1 = N.new('ShaderNodeMath'); m1.operation = 'MULTIPLY'; L.new(m0.outputs[0], m1.inputs[0]); L.new(inv.outputs[0], m1.inputs[1])
     breakup = N.new('ShaderNodeTexNoise'); breakup.inputs['Scale'].default_value = 3; L.new(tc, breakup.inputs['Vector'])
     bk = N.new('ShaderNodeMapRange'); L.new(breakup.outputs['Fac'], bk.inputs['Value']); bk.inputs['From Min'].default_value = 0.5; bk.inputs['From Max'].default_value = 0.6
     m2 = N.new('ShaderNodeMath'); m2.operation = 'MULTIPLY'; L.new(m1.outputs[0], m2.inputs[0]); L.new(bk.outputs['Result'], m2.inputs[1])

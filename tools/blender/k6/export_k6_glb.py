@@ -11,7 +11,8 @@ os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.open_mainfile(filepath=BLEND)
 S = bpy.context.scene
 body = bpy.data.objects['K6Body']; rig = bpy.data.objects['K6Rig']
-hard = bpy.data.objects['K6Hard']; fans = bpy.data.objects['K6Fans']; cards = bpy.data.objects['K6Feathers']
+hard = bpy.data.objects['K6Hard']; fans = bpy.data.objects.get('K6Fans'); cards = bpy.data.objects.get('K6Feathers')
+FEATHERED = cards is not None
 
 def activate(o, *others):
     bpy.ops.object.select_all(action='DESELECT')
@@ -27,7 +28,6 @@ if rig.animation_data and rig.animation_data.action: rig.animation_data.action.n
 for o in list(bpy.data.objects):
     if o.type == 'EMPTY': bpy.data.objects.remove(o)
 rig.data.pose_position = 'REST'
-rig.location.z = 0.0
 bpy.context.view_layer.update()
 
 # 2) low-poly body: decimate before the armature modifier so the weights come along
@@ -45,9 +45,13 @@ def image(name, color=True):
     im.colorspace_settings.name = 'sRGB' if color else 'Non-Color'
     return im
 col_img, nrm_img = image('k6_body_color'), image('k6_body_normal', False)
+emit_img = None if FEATHERED else image('k6_body_emissive')
 m = bpy.data.materials.new('K6BodyGame'); m.use_nodes = True
 N = m.node_tree.nodes; L = m.node_tree.links; b = N['Principled BSDF']
-b.inputs['Roughness'].default_value = 0.6
+b.inputs['Roughness'].default_value = 0.6 if FEATHERED else 0.38
+if emit_img:
+    te = N.new('ShaderNodeTexImage'); te.image = emit_img
+    L.new(te.outputs['Color'], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1.0
 tc = N.new('ShaderNodeTexImage'); tc.image = col_img
 tn = N.new('ShaderNodeTexImage'); tn.image = nrm_img
 nm = N.new('ShaderNodeNormalMap')
@@ -63,31 +67,35 @@ activate(low, body)
 N.active = tc; S.render.bake.use_pass_direct = False; S.render.bake.use_pass_indirect = False; S.render.bake.use_pass_color = True
 bpy.ops.object.bake(type='DIFFUSE')
 N.active = tn; bpy.ops.object.bake(type='NORMAL')
-for im, fmt in ((col_img, 'JPEG'), (nrm_img, 'PNG')):
+saved = [(col_img, 'JPEG'), (nrm_img, 'JPEG')]
+if emit_img:
+    N.active = te; bpy.ops.object.bake(type='EMIT'); saved.append((emit_img, 'JPEG'))
+for im, fmt in saved:
     im.filepath_raw = f'{OUT}/{im.name}.{fmt.lower().replace("jpeg", "jpg")}'; im.file_format = fmt; im.save()
 for md in low.modifiers:
     if md.type == 'ARMATURE': md.show_render = md.show_viewport = True
 
 # 4) fewer feather cards on the game body, weighted from it
-bpy.data.objects.remove(cards)
-feather_mat = bpy.data.materials['K6Feather']
-gc, n = place_cards(low, count=CARDS, seed=9); gc.name = 'K6FeathersGame'; gc.data.materials.append(feather_mat)
-print('game cards', n)
-from k6_rig import bind
-for vg in list(gc.vertex_groups): gc.vertex_groups.remove(vg)
-import k6_rig
-# reuse the weight copy from bind() without re-weighting the body
-for name, *_ in k6_rig.BONES: gc.vertex_groups.new(name=name)
-dt = gc.modifiers.new('weights', 'DATA_TRANSFER'); dt.object = low
-dt.use_vert_data = True; dt.data_types_verts = {'VGROUP_WEIGHTS'}; dt.vert_mapping = 'POLYINTERP_NEAREST'
-activate(gc); bpy.ops.object.modifier_apply(modifier='weights')
-am = gc.modifiers.new('rig', 'ARMATURE'); am.object = rig; gc.parent = rig
+gc = None
+if FEATHERED:
+    bpy.data.objects.remove(cards)
+    feather_mat = bpy.data.materials['K6Feather']
+    gc, n = place_cards(low, count=CARDS, seed=9); gc.name = 'K6FeathersGame'; gc.data.materials.append(feather_mat)
+    print('game cards', n)
+    import k6_rig
+    for vg in list(gc.vertex_groups): gc.vertex_groups.remove(vg)
+    # reuse the weight copy from bind() without re-weighting the body
+    for name, *_ in k6_rig.BONES: gc.vertex_groups.new(name=name)
+    dt = gc.modifiers.new('weights', 'DATA_TRANSFER'); dt.object = low
+    dt.use_vert_data = True; dt.data_types_verts = {'VGROUP_WEIGHTS'}; dt.vert_mapping = 'POLYINTERP_NEAREST'
+    activate(gc); bpy.ops.object.modifier_apply(modifier='weights')
+    am = gc.modifiers.new('rig', 'ARMATURE'); am.object = rig; gc.parent = rig
 
 # 5) lighter hard pieces, then export only the game objects
 activate(hard); dec = hard.modifiers.new('dec', 'DECIMATE'); dec.ratio = 0.5
 bpy.ops.object.modifier_move_to_index(modifier='dec', index=0); bpy.ops.object.modifier_apply(modifier='dec')
 bpy.data.objects.remove(body)
-keep = {rig, low, gc, fans, hard}
+keep = {o for o in (rig, low, gc, fans, hard) if o is not None}
 for o in list(bpy.data.objects):
     if o not in keep: bpy.data.objects.remove(o)
 bpy.ops.object.select_all(action='DESELECT')
