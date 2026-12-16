@@ -192,7 +192,7 @@ addEventListener('keydown', (e) => {
   if (n >= 0) notebook.selectTab(n);
   else if (e.code === 'KeyQ') notebook.stepTab(-1);
   else if (e.code === 'KeyE') notebook.stepTab(1);
-});
+}, { capture: true }); // capture, like the input controller, whose stopPropagation would otherwise hide the key
 $('complete-replay').addEventListener('click', (e) => { e.stopPropagation(); started = false; endCutQuiet(); begin(); });
 $('complete-title').addEventListener('click', (e) => { e.stopPropagation(); started = false; endCutQuiet(); setMode('title'); });
 document.addEventListener('paleo-test-start', () => { if (mode === 'title' || mode === 'menu') setMode('playing'); });
