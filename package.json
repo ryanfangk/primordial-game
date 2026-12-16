@@ -1,0 +1,33 @@
+{
+  "name": "primordial-game",
+  "version": "0.1.0",
+  "description": "Project Paleo-X — early foundation slice (story bible, headless sim, procedural assets, mechanics testbed)",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "sim:smoke": "node scripts/sim-smoke.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ryanfangk/primordial-game.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ryanfangk/primordial-game/issues"
+  },
+  "homepage": "https://github.com/ryanfangk/primordial-game#readme",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  },
+  "private": true,
+  "type": "module"
+}
