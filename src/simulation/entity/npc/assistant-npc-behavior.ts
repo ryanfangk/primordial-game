@@ -10,7 +10,7 @@ const DESK_POS = { x: -38, z: -7.2 };
 const WALK_SPEED = 1.35;
 const WALK_ROUTE = [{ x: -35.3, z: -7.2 }, { x: -34.2, z: -2.2 }, { x: -30, z: 0 }, { x: -24, z: 0 }, { x: -17, z: 0 }];
 const AMBUSH_FROM = { x: -4, z: 0 };
-const DRAG_END_X = -3;
+const DRAG_END_X = -7;
 
 export const ASSISTANT_GREETING_LINES: { at: number; text: string }[] = [
   { at: 0, text: 'Nadia: "Dr. Vance? Welcome to the Kessler Annex. Here is your visitor pass."' },
@@ -103,7 +103,7 @@ export function updateAssistantNpc(s: SimState, dt: number, ev: SimEvent[]) {
     case 'dragged':
       if (!c) { n.phase = 'done'; break; }
       // K-6 backs away east into the dark, her body in its jaws, the phone light still on.
-      c.heading = Math.PI / 2; c.speed = 1.6; c.pos.x += 1.6 * dt;
+      c.heading = Math.PI / 2; c.speed = 2.2; c.pos.x += 2.2 * dt;
       n.pos = { x: c.pos.x - 1.4, z: c.pos.z }; n.dragX = n.pos.x;
       if (c.pos.x >= DRAG_END_X) finishScene(s, ev);
       break;

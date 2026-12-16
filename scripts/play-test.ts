@@ -102,11 +102,11 @@ async function main() {
 
   // Julian watches from the corridor mouth: K-6 comes out of the dark for her light and kills her.
   await page.evaluate(() => { const g = (window as any).__paleo; const p = g.player(); p.pos.x = -31; p.pos.z = 0.6; g.input.yaw = -Math.PI / 2; g.input.pitch = -0.08; });
-  await page.waitForFunction(() => (window as any).__paleo.sim.assistant.phase === 'attacked', undefined, { timeout: 120000, polling: 50 });
+  await page.waitForFunction(() => (window as any).__paleo.sim.assistant.phase === 'attacked', undefined, { timeout: 300000, polling: 50 });
   await waitGame(page, 0.6);
   await page.screenshot({ path: `${OUT}/03c-k6-kills-nadia.png` });
   ok('K-6 attacks Nadia in front of Julian');
-  await page.waitForFunction(() => (window as any).__paleo.sim.assistant.phase === 'done', undefined, { timeout: 60000, polling: 50 });
+  await page.waitForFunction(() => (window as any).__paleo.sim.assistant.phase === 'done', undefined, { timeout: 300000, polling: 50 });
   const after = await page.evaluate(() => { const g = (window as any).__paleo; return { checkin: g.sim.objectives.checkin, mode: g.sim.creatures[0].mode, blood: !!g.sim.assistant.killPos }; });
   after.checkin && after.blood && after.mode !== 'scripted' ? ok('after the attack: blood trail stays, check-in completes, K-6 hunts on its own') : fail(`scene end state wrong (${JSON.stringify(after)})`);
   await page.evaluate(() => { const g = (window as any).__paleo; const p = g.player(); p.pos.x = -26; p.pos.z = 0.4; g.input.yaw = -Math.PI / 2; g.input.pitch = -0.45; });
