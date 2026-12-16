@@ -207,7 +207,7 @@ async function main() {
   await real.locator('#start').waitFor({ state: 'visible', timeout: 120000 });
   await real.locator('#start').click();
   await sleep(500);
-  if (await real.locator('#cutscene').isVisible()) { await real.locator('#cutscene').click(); await sleep(300); }
+  if (await real.locator('#cutscene').isVisible()) { await real.mouse.click(480, 270); await sleep(300); } // a click anywhere skips the intro
   const rmode = () => real.evaluate(() => (window as any).__paleo.debug.mode() as string);
   const rpos = () => real.evaluate(() => { const p = (window as any).__paleo.player(); return { x: p.pos.x as number, z: p.pos.z as number }; });
   (await rmode()) === 'playing' ? ok('real start reaches live play after the intro') : fail(`real start is in mode ${await rmode()}`);
