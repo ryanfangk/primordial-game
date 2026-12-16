@@ -1,3 +1,4 @@
+import { OBJECTIVES } from '../content/stage1-content-definitions.ts';
 import type {
   BonusId, Command, Difficulty, CreatureState, HideSpot, ItemId, ObjectiveId, PlayerState, SimEvent, SimState, Stage, Vec2, WeaponId,
 } from '../state/simulation-state-types.ts';
@@ -86,9 +87,15 @@ export function setStage(s: SimState, stage: Stage, ev: SimEvent[]): void {
   ev.push({ type: 'message', text: `Atmosphere: ${STAGE_NAMES[stage]}`, tone: stage === 2 ? 'warn' : 'info' });
 }
 
+const OBJECTIVE_ORDER: ObjectiveId[] = OBJECTIVES.map((o) => o.id);
+
 export function complete(s: SimState, p: PlayerState, id: ObjectiveId, ev: SimEvent[]): void {
   if (s.objectives[id]) return;
   s.objectives[id] = true;
+  // The steps are one story in order: reaching a later step settles every earlier one (you can
+  // guess the breaker order without the clipboard), so the checklist never shows a gap.
+  const at = OBJECTIVE_ORDER.indexOf(id);
+  for (let i = 0; i < at; i++) s.objectives[OBJECTIVE_ORDER[i]] = true;
   p.checkpoint = { ...p.pos };
   ev.push({ type: 'objective', id });
   if (!s.manualStage) {

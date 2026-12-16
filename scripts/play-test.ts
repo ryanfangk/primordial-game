@@ -159,6 +159,13 @@ async function main() {
   await page.keyboard.press('Tab'); await sleep(200);
   (await page.locator('#notebook').isVisible()) ? ok('Tab opens the notebook') : fail('notebook did not open');
   await page.screenshot({ path: `${OUT}/06-notebook.png` });
+  for (const tab of ['items', 'catalog', 'map', 'checklist']) {
+    const b = page.locator(`#notebook [data-tab=${tab}]`);
+    await b.click({ timeout: 3000 }).catch(() => {});
+    (await b.getAttribute('class'))?.includes('on') ? ok(`notebook tab ${tab} can be clicked`) : fail(`notebook tab ${tab} could not be selected`);
+  }
+  await page.keyboard.press('Digit2'); await sleep(100);
+  ((await page.locator('#notebook [data-tab=items]').getAttribute('class')) ?? '').includes('on') ? ok('key 2 switches the notebook to items') : fail('number keys do not switch notebook tabs');
   await page.locator('#notebook [data-tab=items]').click(); await sleep(150);
   await page.screenshot({ path: `${OUT}/06b-items.png` });
   await page.keyboard.press('Tab'); await sleep(200);
@@ -245,6 +252,15 @@ async function main() {
   (await real.locator('#menu').isVisible()) ? ok('M opens the menu') : fail('M did not open the menu');
   await real.keyboard.press('KeyM'); await sleep(300);
   (await real.locator('#menu').isHidden()) ? ok('M closes the menu') : fail('M did not close the menu');
+
+  // Finishing Stage 1 always leads somewhere: an end card with buttons you can press.
+  await real.evaluate(() => { const g = (window as any).__paleo; for (const k of Object.keys(g.sim.objectives)) g.sim.objectives[k] = true; g.sim.complete = true; });
+  await sleep(3200);
+  (await real.locator('#complete-replay').isVisible()) ? ok('finishing Stage 1 shows the end card') : fail('no end card after Stage 1');
+  await real.screenshot({ path: `${OUT}/13-stage-complete.png` });
+  await real.locator('#complete-title').click({ timeout: 3000 }).catch(() => {});
+  await sleep(300);
+  (await real.locator('#overlay').isVisible()) ? ok('the end card can take you back to the title screen') : fail('end card button did not work');
 
   errors.length ? fail(`page errors:\n  ${errors.join('\n  ')}`) : ok('no console or page errors');
   await browser.close();

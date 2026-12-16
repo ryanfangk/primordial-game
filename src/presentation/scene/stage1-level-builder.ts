@@ -338,7 +338,13 @@ export class LevelView {
         const f = horiz ? kit.root(c, 0, line) : kit.root(line, 0, c, Math.PI / 2);
         f.box(P.darkMetal, 0.08, 2.4, 0.34, -gap / 2 + 0.04, 0, 0).box(P.darkMetal, 0.08, 2.4, 0.34, gap / 2 - 0.04, 0, 0).box(P.darkMetal, gap, 0.1, 0.34, 0, 2.4, 0);
         if (H > 2.5) { const m = horiz ? [c - gap / 2, c + gap / 2, 2.5, H, a.minZ, a.maxZ] : [a.minX, a.maxX, 2.5, H, c - gap / 2, c + gap / 2]; place(m[0], m[1], m[2], m[3], m[4], m[5], mPaint); }
-        f.box(P.ledGreen as THREE.Material, 0.08, 0.04, 0.02, gap / 2 + 0.15, 1.3, 0.18);
+        // A card reader beside each doorway, on both faces, mounted flat on the wall (it used to
+        // hover 3 cm off the wall as a bare green tile).
+        const half = (horiz ? a.maxZ - a.minZ : a.maxX - a.minX) / 2;
+        for (const side of [1, -1]) {
+          const z = side * (half + 0.012);
+          f.box(P.darkMetal, 0.09, 0.14, 0.024, gap / 2 + 0.16, 1.2, z).box(P.ledGreen as THREE.Material, 0.05, 0.012, 0.03, gap / 2 + 0.16, 1.3, z);
+        }
       }
     };
     frames(true); frames(false);

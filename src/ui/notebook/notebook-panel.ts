@@ -22,6 +22,9 @@ export class Notebook {
   }
   toggle(s: SimState) { this.open = !this.open; this.s = s; this.root.classList.toggle('hidden', !this.open); if (this.open) this.render(); }
   close() { this.open = false; this.root.classList.add('hidden'); }
+  /** Keyboard switching: 1 to 4, or Q and E to step left and right. */
+  selectTab(i: number) { const tabs: Tab[] = ['checklist', 'items', 'catalog', 'map']; this.setTab(tabs[(i + 4) % 4]); }
+  stepTab(d: number) { const tabs: Tab[] = ['checklist', 'items', 'catalog', 'map']; this.selectTab(tabs.indexOf(this.tab) + d); }
   private setTab(t: Tab) {
     this.tab = t;
     this.root.querySelectorAll<HTMLButtonElement>('.nb-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));

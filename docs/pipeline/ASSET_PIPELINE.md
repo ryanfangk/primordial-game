@@ -54,3 +54,6 @@ src/presentation/asset/
 
 ## Realism you can expect
 A well-made, rigged, PBR-textured model looks close to its marketplace render in a browser if the lighting is good. Feather cards, 4K textures and offline effects (fur simulation, rain on skin, film-style lighting) must be cut down, so it will be a step below the product shots and far below painted concept art.
+
+## Cutscenes
+Today's cutscenes are camera moves over box figures, and they look bad because the figures do. Good cutscenes need the real rigged characters and creature first, then animation clips (walk, talk, attack, death) and a few hand-placed camera shots per scene. Cutscenes are rebuilt after the cast is approved, not before.

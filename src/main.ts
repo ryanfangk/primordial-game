@@ -153,7 +153,8 @@ function setMode(m: Mode) {
   hud.show(m === 'playing' || m === 'notebook' || m === 'paused');
   input.paused = m !== 'playing';
   input.inGame = started && m !== 'title' && m !== 'complete';
-  if (m === 'menu') input.unlockPointer();
+  // Any panel you click on gives the mouse back; going back to play takes it again.
+  if (m === 'menu' || m === 'notebook' || m === 'complete') input.unlockPointer();
   audio.setPaused(m === 'paused' || m === 'menu' || m === 'notebook');
 }
 function begin() {
@@ -183,8 +184,17 @@ input.onMenu = () => {
 };
 input.onNotebook = () => {
   if (mode === 'playing') { setMode('notebook'); notebook.toggle(sim); }
-  else if (mode === 'notebook') setMode('playing');
+  else if (mode === 'notebook') { input.lock(); setMode('playing'); }
 };
+addEventListener('keydown', (e) => {
+  if (mode !== 'notebook') return;
+  const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+  if (n >= 0) notebook.selectTab(n);
+  else if (e.code === 'KeyQ') notebook.stepTab(-1);
+  else if (e.code === 'KeyE') notebook.stepTab(1);
+});
+$('complete-replay').addEventListener('click', (e) => { e.stopPropagation(); started = false; endCutQuiet(); begin(); });
+$('complete-title').addEventListener('click', (e) => { e.stopPropagation(); started = false; endCutQuiet(); setMode('title'); });
 document.addEventListener('paleo-test-start', () => { if (mode === 'title' || mode === 'menu') setMode('playing'); });
 document.addEventListener('pointerlockchange', () => {
   if (input.testMode) return;
