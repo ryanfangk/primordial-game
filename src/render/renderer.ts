@@ -110,11 +110,11 @@ export class GameRenderer {
         .cyl(P.steel, 0.03, 0.035, 0.1, 0, -0.04, -0.62, 10, Math.PI / 2).box(P.hazard, 0.075, 0.03, 0.12, 0, -0.12, -0.05)),
     };
     for (const g of Object.values(this.guns)) { g.position.set(0.24, -0.22, -0.42); g.visible = false; this.hands.add(g); }
-    this.phone = build((k) => k.root(0, 0, 0).box(P.black, 0.07, 0.14, 0.008, 0, 0, 0).box(P.chrome, 0.072, 0.142, 0.004, 0, 0, 0.004));
+    this.phone = build((k) => k.root(0, 0, 0).box(P.darkMetal, 0.07, 0.14, 0.008, 0, 0, 0).box(P.chrome, 0.072, 0.142, 0.004, 0, 0, 0.004).box(P.black, 0.02, 0.02, 0.004, -0.02, 0.05, 0.007));
     this.phoneScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.062, 0.128), new THREE.MeshBasicMaterial({ color: 0x223040 }));
     this.phoneScreen.position.set(0, 0.07, -0.0045); this.phoneScreen.rotation.y = Math.PI;
     this.phone.add(this.phoneScreen);
-    this.phone.position.set(-0.22, -0.2, -0.4); this.phone.rotation.set(-0.3, 0.25, 0.1);
+    this.phone.position.set(-0.3, -0.27, -0.42); this.phone.rotation.set(-0.5, 0.35, 0.15); this.phone.scale.setScalar(0.75);
     this.hands.add(this.phone);
     this.muzzle.position.set(0.24, -0.2, -0.95); this.hands.add(this.muzzle);
 
@@ -208,11 +208,11 @@ export class GameRenderer {
     fog.density += ((atrium ? 0.012 : lit ? 0.03 : 0.06) + s.stage * 0.01 - fog.density) * Math.min(1, dt * 2);
     (this.scene.background as THREE.Color).copy(fog.color);
     this.hemi.intensity = atrium ? 0.9 : lit ? 0.22 : 0.05;
-    this.renderer.toneMappingExposure += ((atrium ? 0.95 : lit ? 1.15 : 1.4) - this.renderer.toneMappingExposure) * Math.min(1, dt * 1.5);
+    this.renderer.toneMappingExposure += ((atrium ? 0.95 : lit ? 1.1 : 1.2) - this.renderer.toneMappingExposure) * Math.min(1, dt * 1.5);
     this.level.update(s, this.camera.position, dt, s.stage, this.time);
 
     // ---- torch
-    this.torch.intensity = p.flashlight ? (p.hidden ? 6 : 28) * (s.stage === 2 && Math.sin(this.time * 31) > 0.96 ? 0.2 : 1) : 0;
+    this.torch.intensity = p.flashlight ? (p.hidden ? 2.5 : 9) * (s.stage === 2 && Math.sin(this.time * 31) > 0.96 ? 0.2 : 1) : 0;
 
     // ---- creatures
     const look = new THREE.Vector3(cam.x, 1.5, cam.z);
@@ -241,7 +241,7 @@ export class GameRenderer {
     this.swap = Math.max(0, this.swap - dt * 3);
     if (want !== this.shownWeapon && this.swap < 0.5) this.shownWeapon = want;
     for (const [id, g] of Object.entries(this.guns)) g.visible = id === this.shownWeapon && !p.hidden && !this.override;
-    this.phone.visible = !this.override;
+    this.phone.visible = !this.override && p.flashlight && !p.hidden;
     (this.phoneScreen.material as THREE.MeshBasicMaterial).color.setHex(p.flashlight ? 0xffffff : 0x223040);
     this.recoil = Math.max(0, this.recoil - dt * 6);
     const reload = p.reloadTime > 0 ? Math.sin(Math.min(1, p.reloadTime) * Math.PI) : 0;
@@ -250,7 +250,7 @@ export class GameRenderer {
       g.position.set(0.24 + swayX, -0.22 + bobY * 0.5 - this.swap * 0.3 - reload * 0.12, -0.42 + this.recoil * 0.07);
       g.rotation.set(this.recoil * 0.12 + reload * 0.5, 0, reload * 0.3);
     }
-    this.phone.position.y = -0.2 + bobY * 0.4 - (p.hidden ? 0.1 : 0);
+    this.phone.position.y = -0.27 + bobY * 0.4;
     this.muzzle.intensity = Math.max(p.firing ? 4 + Math.random() * 3 : 0, this.muzzle.intensity - dt * 60);
     this.muzzle.color.setHex(p.weapon === 'flame' ? 0xff7020 : 0xffd090);
 

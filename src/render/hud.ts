@@ -40,8 +40,8 @@ export class Hud {
       const d = Math.hypot(target.pos.x - p.pos.x, target.pos.z - p.pos.z);
       const W = innerWidth, H = innerHeight, m = 40;
       let x = sp.x, y = sp.y;
-      if (sp.behind) { x = W - x; y = H - m; }
-      x = Math.max(m, Math.min(W - m, x)); y = Math.max(m + 40, Math.min(H - m, y));
+      if (sp.behind) { x = W - x; y = H * 0.55; }
+      x = Math.max(m, Math.min(W - m, x)); y = Math.max(m + 40, Math.min(H - 130, y)); // stay clear of the bottom panels
       marker.style.display = 'flex';
       marker.style.left = `${x}px`; marker.style.top = `${y}px`;
       marker.style.opacity = d < 2.5 ? '0.25' : '1';
