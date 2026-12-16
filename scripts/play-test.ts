@@ -267,6 +267,18 @@ async function main() {
   await sleep(300);
   (await real.locator('#overlay').isVisible()) ? ok('the end card can take you back to the title screen') : fail('end card button did not work');
 
+  // K-6 on its own in the asset viewer, under studio, lab and torch light, for a look at it in the game's renderer
+  const viewer = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  viewer.on('pageerror', (e) => errors.push(`viewer pageerror: ${e.message}`));
+  for (const [light, view] of [['studio', ''], ['studio', 'side'], ['studio', 'head'], ['lab', ''], ['torch', '']]) {
+    try {
+      await viewer.goto(`http://localhost:${PORT}/primordial-game/asset-viewer.html?light=${light}&view=${view}`);
+      await viewer.waitForFunction(() => (window as any).__viewerReady === true, null, { timeout: 120000 });
+      await sleep(1500);
+      await viewer.screenshot({ path: `${OUT}/viewer_k6_${light}${view ? '_' + view : ''}.png` });
+    } catch (e) { fail(`asset viewer shot ${light} ${view}: ${e}`); }
+  }
+  ok('asset viewer shots of K-6 taken');
   errors.length ? fail(`page errors:\n  ${errors.join('\n  ')}`) : ok('no console or page errors');
   await browser.close();
 }

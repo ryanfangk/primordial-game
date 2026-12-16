@@ -23,9 +23,6 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run play-test
-      - name: Asset viewer screenshots
-        if: always()
-        run: node scripts/asset-preview-shots.ts test-results/asset-viewer
       - uses: actions/upload-artifact@v4
         if: always()
         with:
