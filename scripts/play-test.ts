@@ -199,10 +199,12 @@ async function main() {
 
   // Real start, the way a player starts: no test flag, so pointer lock and fullscreen are real requests
   // that a headless browser may refuse. The player must still be able to walk and open the menu.
+  await page.close(); // a background tab gets no animation frames, so give the real start the only tab
   const real = await browser.newPage({ viewport: { width: 960, height: 540 } });
   real.on('pageerror', (e) => errors.push(`[real start] ${e.message}`));
   await real.goto(URL.replace('test=1&', ''));
-  await real.waitForFunction(() => !!(window as any).__paleo, null, { timeout: 60000 });
+  await real.waitForFunction(() => !!(window as any).__paleo, null, { timeout: 120000, polling: 500 });
+  await real.locator('#start').waitFor({ state: 'visible', timeout: 120000 });
   await real.locator('#start').click();
   await sleep(500);
   if (await real.locator('#cutscene').isVisible()) { await real.locator('#cutscene').click(); await sleep(300); }
