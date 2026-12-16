@@ -61,7 +61,8 @@ Pressing `U` takes manual control of the stage.
 ## Architecture
 
 Code is grouped by domain (`src/simulation`, `src/presentation`, `src/input`, `src/audio`, `src/ui`) and then by entity or item.
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the folder map, naming rules and how to add a creature, item, room or stage.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the folder map, naming rules and how to add a creature, item, room or stage,
+and [workflow/AGENT_WORKFLOW.md](workflow/AGENT_WORKFLOW.md) for how several agents build it together.
 
 Co-op readiness: all state lives in `SimState` keyed by `playerId`, changes only through `Command`s,
 and uses a seeded RNG stored in state — so a server can run `step()` and clients can send commands
