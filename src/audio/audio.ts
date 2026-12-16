@@ -136,6 +136,31 @@ export class AudioEngine {
     const o = this.out(x, z, 2);
     [[1046, 1175], [1175, 932], [932, 1318]].forEach(([a, b], i) => this.tone(o, a, 0.45, 0.12, 'sine', i * 0.55, b));
   }
+  smg(x: number, z: number) {
+    this.noise(this.sfx, 0.07, 1400, 0.9, 0.9, 'lowpass'); this.tone(this.sfx, 160, 0.06, 0.35, 'square', 0, 60);
+    this.noise(this.out(x, z), 0.05, 900, 2, 0.25);
+  }
+  reload() { this.noise(this.sfx, 0.05, 2600, 3, 0.5, 'bandpass'); this.noise(this.sfx, 0.06, 1800, 3, 0.6, 'bandpass', 0.45); this.tone(this.sfx, 300, 0.05, 0.2, 'square', 0.9); }
+  dryFire() { this.noise(this.sfx, 0.03, 3500, 4, 0.35, 'highpass'); }
+  equip() { this.noise(this.sfx, 0.12, 1200, 1, 0.3, 'bandpass'); this.tone(this.sfx, 220, 0.05, 0.12, 'square', 0.08); }
+  pickup() { this.tone(this.sfx, 880, 0.12, 0.12, 'triangle'); this.tone(this.sfx, 1320, 0.16, 0.1, 'triangle', 0.07); }
+  breath() { for (let i = 0; i < 3; i++) this.noise(this.sfx, 0.5, 700, 0.7, 0.18, 'bandpass', i * 0.8); }
+  private flameSrc: AudioBufferSourceNode | null = null;
+  private flameGain: GainNode | null = null;
+  flame(on: boolean) {
+    const ctx = this.ctx!;
+    if (!this.flameSrc) {
+      this.flameSrc = ctx.createBufferSource(); this.flameSrc.buffer = this.noiseBuf; this.flameSrc.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+      this.flameGain = ctx.createGain(); this.flameGain.gain.value = 0;
+      this.flameSrc.connect(f).connect(this.flameGain).connect(this.sfx); this.flameSrc.start();
+    }
+    this.flameGain!.gain.setTargetAtTime(on ? 0.55 : 0, ctx.currentTime, on ? 0.04 : 0.15);
+  }
+  private heartGain = 0; private heartTimer = 0;
+  /** 0..1 how close and aware the creature is; drives a heartbeat. */
+  setThreat(v: number) { this.heartGain = v; }
+  sting() { [196, 233, 277].forEach((f, i) => this.tone(this.music, f, 2.4, 0.08, 'sawtooth', i * 0.05)); }
   startle() { this.tone(this.sfx, 55, 0.8, 0.8, 'sawtooth', 0, 30); this.noise(this.sfx, 0.6, 2000, 0.5, 0.6, 'highpass'); }
   blackout() { this.tone(this.sfx, 200, 2.5, 0.4, 'sine', 0, 40); }
 
@@ -187,7 +212,15 @@ export class AudioEngine {
 
   /** Per-frame: occasional distant knocks / late echoes in stage 1+. */
   update(dt: number) {
-    if (!this.ctx || this.stage === 0) return;
+    if (!this.ctx) return;
+    if (this.heartGain > 0.15) {
+      this.heartTimer -= dt;
+      if (this.heartTimer <= 0) {
+        this.heartTimer = 1.1 - this.heartGain * 0.55;
+        this.tone(this.sfx, 52, 0.14, 0.5 * this.heartGain, 'sine', 0, 40); this.tone(this.sfx, 48, 0.12, 0.35 * this.heartGain, 'sine', 0.2, 38);
+      }
+    }
+    if (this.stage === 0) return;
     this.knockTimer -= dt;
     if (this.knockTimer <= 0) {
       this.knockTimer = 6 + Math.random() * 10;
@@ -214,16 +247,26 @@ export class AudioEngine {
       case 'puzzle_progress': e.puzzleId === 'breakers' ? this.breaker(true) : this.beep(); break;
       case 'puzzle_fail': e.puzzleId === 'breakers' ? this.breaker(false) : this.buzz(); break;
       case 'puzzle_solved': this.chime(); break;
-      case 'task_complete': if (e.taskId === 'keycard' || e.taskId === 'exit') this.chime(); break;
-      case 'interact': if (!e.ok) this.buzz(); else this.beep(); break;
+      case 'objective': this.chime(); break;
+      case 'bonus': this.chime(); this.chime(false); break;
+      case 'pickup': this.pickup(); break;
+      case 'interact': if (!e.ok) this.buzz(); break;
       case 'door_open': this.door(); break;
-      case 'dart_fire': this.dart(); break;
-      case 'dart_hit': this.dartHit(e.x, e.z); break;
-      case 'dart_miss': this.thunk(e.x, e.z); break;
+      case 'shot':
+        if (e.weapon === 'tranq') this.dart(); else this.smg(e.hx, e.hz);
+        if (e.weapon === 'tranq') { if (e.hit) this.dartHit(e.hx, e.hz); else this.thunk(e.hx, e.hz); }
+        break;
+      case 'flame': this.flame(e.on); break;
+      case 'reload': this.reload(); break;
+      case 'dry_fire': this.dryFire(); break;
+      case 'weapon': this.equip(); break;
+      case 'hide': this.noise(this.sfx, 0.25, 600, 1, 0.4, 'lowpass'); break;
+      case 'found': this.startle(); break;
+      case 'exhausted': this.breath(); break;
+      case 'cutscene': this.sting(); break;
       case 'lure_land': this.lure(e.x, e.z, 8); break;
       case 'creature_vocal': this.creature(e.kind, e.x, e.z); break;
       case 'mimic': this.mimicPing(e.x, e.z); break;
-      case 'tracker_ping': this.ping(e.dist); break;
       case 'phantom_whistle': this.whistle(e.x, e.z); break;
       case 'phantom_vanish': this.noise(this.out(e.x, e.z), 1.2, 6000, 0.5, 0.15, 'highpass'); break;
       case 'startle': this.startle(); break;

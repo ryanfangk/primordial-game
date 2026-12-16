@@ -3,68 +3,96 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project Paleo-X — Calibration Bay (mechanics testbed)</title>
+  <title>Project Paleo-X — Stage 1: Kessler Annex</title>
 </head>
 <body>
   <div id="app"></div>
-  <div id="crosshair">+</div>
   <div id="vignette"></div>
-  <div id="hud">
-    <div class="panel tl"><div class="h">CALIBRATION BAY · TASKS</div><ul id="tasks"></ul></div>
-    <div class="panel tr"><div id="stage" class="stage s0"></div><div class="hint">[Esc] menu · [P] pause</div></div>
+  <div id="hud" class="hidden">
+    <canvas id="ring" width="320" height="320"></canvas>
+    <div id="crosshair"></div>
+    <div id="marker"><div class="dot"></div><span id="marker-dist"></span></div>
+    <div id="objective"></div>
+    <div id="room-name"></div>
     <div class="panel bl">
-      <div class="h">COMPOSURE</div><div id="composure"><div id="composure-fill"></div></div>
-      <div id="ammo"></div>
+      <div id="composure-wrap"><div class="h">COMPOSURE</div><div class="bar"><div id="composure-fill"></div></div></div>
+      <div class="h">STAMINA</div><div class="bar"><div id="stamina-fill"></div></div>
     </div>
+    <div class="panel br"><div id="weapon"></div><div id="ammo"></div><div id="tools"></div></div>
     <div id="prompt"></div>
+    <div id="hint"></div>
     <div id="toasts"></div>
+    <div id="hidden-veil"></div>
   </div>
+
+  <div id="cutscene" class="hidden">
+    <div class="bar top"></div><div class="bar bottom"></div>
+    <div id="cut-title"></div>
+    <div id="cut-caption"></div>
+    <div id="cut-skip">Click or Space to skip</div>
+  </div>
+
+  <div id="notebook" class="hidden">
+    <div class="nb-card">
+      <div class="nb-tabs">
+        <button data-tab="checklist" class="on">Checklist</button>
+        <button data-tab="items">Items</button>
+        <button data-tab="catalog">Catalog</button>
+        <button data-tab="map">Map</button>
+        <span class="nb-close">Tab to close</span>
+      </div>
+      <div id="nb-body"></div>
+    </div>
+  </div>
+
   <div id="menu" class="hidden">
     <div class="menu-card">
-      <div class="kicker">PAUSED · MENU</div>
+      <div class="kicker">MENU · GAME FROZEN</div>
       <div class="menu-actions">
         <button id="resume" class="btn">Resume</button>
-        <button id="restart" class="btn ghost">Restart level</button>
+        <button id="restart" class="btn ghost">Restart stage</button>
       </div>
       <div class="menu-cols">
-        <div>
-          <div class="h">SETTINGS</div>
-          <div id="settings"></div>
-        </div>
+        <div><div class="h">SETTINGS</div><div id="settings"></div></div>
         <div>
           <div class="h">CONTROLS</div>
           <table class="controls">
-            <tr><td>W A S D</td><td>Move</td></tr>
-            <tr><td>Mouse</td><td>Look</td></tr>
-            <tr><td>Shift</td><td>Sprint (loud)</td></tr>
+            <tr><td>W A S D · Mouse</td><td>Move · look</td></tr>
+            <tr><td>Shift</td><td>Sprint (uses stamina, loud)</td></tr>
             <tr><td>Space</td><td>Jump</td></tr>
-            <tr><td>C / Ctrl</td><td>Crouch / sneak (quiet)</td></tr>
-            <tr><td>E</td><td>Interact</td></tr>
-            <tr><td>F</td><td>Flashlight (calm specimens back off it)</td></tr>
-            <tr><td>Left click</td><td>Tranquilizer dart (sedates 12s)</td></tr>
-            <tr><td>Q</td><td>Throw acoustic lure</td></tr>
-            <tr><td>Right click (hold) / Tab</td><td>Motion tracker</td></tr>
-            <tr><td>U</td><td>Cycle atmosphere: Normal → Slightly Off → Uncanny</td></tr>
-            <tr><td>R</td><td>Restart level</td></tr>
+            <tr><td>C / Ctrl</td><td>Crouch (quiet, harder to see)</td></tr>
+            <tr><td>E</td><td>Interact · hide in lockers and under desks</td></tr>
+            <tr><td>F</td><td>Phone torch (K-6 is drawn to light)</td></tr>
+            <tr><td>Left click (hold)</td><td>Fire</td></tr>
+            <tr><td>1 2 3 · wheel</td><td>Dart rifle · SMG · thermal deterrent</td></tr>
+            <tr><td>R</td><td>Reload</td></tr>
+            <tr><td>G / right click</td><td>Throw acoustic lure</td></tr>
+            <tr><td>Tab</td><td>Notebook: checklist, items, catalog, map</td></tr>
+            <tr><td>U</td><td>Step the atmosphere: Normal → Slightly Off → Uncanny</td></tr>
             <tr><td>P</td><td>Pause (everything freezes)</td></tr>
             <tr><td>Esc</td><td>This menu</td></tr>
           </table>
-          <p class="note">Nothing here can kill you. Contact costs composure; at zero you wake at the entrance with progress kept.</p>
+          <p class="note">Nothing can kill you, and nothing you do kills K-6. Sedate it, hide from it, or drive it off.</p>
         </div>
       </div>
     </div>
   </div>
   <div id="paused" class="hidden"><div>PAUSED</div><small>Press P to resume</small></div>
-  <div id="complete"><div>SLICE COMPLETE</div><small>Press R to run it again, or U to keep exploring the atmosphere stages.</small></div>
+  <div id="complete"><div>STAGE 1 COMPLETE</div><small id="complete-sub"></small></div>
+
   <div id="overlay">
     <div class="card">
-      <div class="kicker">PROJECT PALEO-X · Foundation slice</div>
-      <h1 id="overlay-title">Calibration Bay</h1>
-      <p>A Corvane Institute test chamber. Three escaped Lineage-K "Wader" specimens are loose in the bay.
-        Restore the room and open the security door, using non-lethal tools to keep them calm.</p>
-      <p class="small">WASD move · Mouse look · Shift sprint · C crouch · E interact · F flashlight · Left click dart · Q lure · Right click / Tab tracker · U atmosphere · P pause · Esc menu and settings</p>
-      <p id="touch-note" class="warn hidden">This testbed needs a keyboard and mouse. Open it in a desktop browser (Chrome, Edge or Firefox); phones and tablets aren't supported yet.</p>
-      <div id="overlay-cta" class="cta">Click to begin (headphones recommended)</div>
+      <div class="kicker">PROJECT PALEO-X · STAGE 1</div>
+      <h1>The Kessler Annex</h1>
+      <p>Saturday, 9:58 AM. You are Dr. Julian Vance, here for a 10:00 meeting with Dr. Elena Rostova.
+        You brought your phone, your car key and nothing else.</p>
+      <div class="h">DIFFICULTY</div>
+      <div id="difficulty" class="diff"></div>
+      <div class="h">HELP</div>
+      <div id="help" class="help"></div>
+      <p id="touch-note" class="warn hidden">This needs a keyboard and mouse. Open it in a desktop browser (Chrome, Edge or Firefox).</p>
+      <button id="start" class="btn cta">Begin (headphones recommended)</button>
+      <p class="small">Esc menu and settings · P pause · Tab notebook</p>
     </div>
   </div>
   <script type="module" src="/src/main.ts"></script>

@@ -9,14 +9,23 @@ export interface Settings {
   musicVolume: number;  // 0..1
   sfxVolume: number;    // 0..1
   fullscreen: boolean;  // go fullscreen when play starts
+  // help (the realism difficulty turns the first three off whatever is set here)
+  showMarkers: boolean; // objective marker on screen
+  showRing: boolean;    // directional creature ring
+  showComposure: boolean;
+  showPrompts: boolean; // [E] prompts and hints
+  flashlightHint: boolean;
+  cutscenes: boolean;
+  highQuality: boolean; // shadows, bloom, more dust
 }
 
 export const DEFAULTS: Settings = {
   sensitivity: 1, invertY: false, fov: 75, headBob: 0.2, cameraShake: false,
   musicOn: true, musicVolume: 0.6, sfxVolume: 0.9, fullscreen: true,
+  showMarkers: true, showRing: true, showComposure: true, showPrompts: true, flashlightHint: true, cutscenes: true, highQuality: true,
 };
 
-const KEY = 'paleo-settings-v1';
+const KEY = 'paleo-settings-v2';
 
 export function loadSettings(): Settings {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...DEFAULTS }; }
@@ -39,6 +48,13 @@ const FIELDS: Field[] = [
   { key: 'musicVolume', label: 'Music volume', kind: 'range', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'fullscreen', label: 'Play in fullscreen', kind: 'toggle' },
   { key: 'sfxVolume', label: 'Sound effects volume', kind: 'range', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'highQuality', label: 'High quality (shadows, glow)', kind: 'toggle' },
+  { key: 'cutscenes', label: 'Play cutscenes', kind: 'toggle' },
+  { key: 'showMarkers', label: 'Help: objective marker', kind: 'toggle' },
+  { key: 'showRing', label: 'Help: creature direction ring', kind: 'toggle' },
+  { key: 'showComposure', label: 'Help: composure bar', kind: 'toggle' },
+  { key: 'showPrompts', label: 'Help: button prompts', kind: 'toggle' },
+  { key: 'flashlightHint', label: 'Help: dark-room torch reminder', kind: 'toggle' },
 ];
 
 /** Builds the settings rows into `root` and calls onChange after every edit. */

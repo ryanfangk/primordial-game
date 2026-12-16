@@ -54,52 +54,96 @@ async function main() {
   }
   const fatal = await page.locator('#fatal').count();
   fatal ? fail('red error box shown on load') : ok('game loads and renders frames');
-  await page.screenshot({ path: `${OUT}/01-start-overlay.png` });
+  await page.screenshot({ path: `${OUT}/01-start.png` });
 
-  await page.click('#overlay');
   await waitGame(page, 0.5);
-  (await page.locator('#overlay').isHidden()) ? ok('click to begin starts play') : fail('overlay still showing after click');
+  (await page.locator('#overlay').isHidden()) ? ok('test start skips the title screen') : fail('title still showing in test mode');
   const s0 = await snap(page);
-  await page.screenshot({ path: `${OUT}/02-in-room.png` });
+  await page.screenshot({ path: `${OUT}/02-atrium.png` });
+  const unarmed = await page.evaluate(() => (window as any).__paleo.player().weapons.length);
+  unarmed === 0 ? ok('player starts unarmed') : fail(`player starts with ${unarmed} weapon(s)`);
 
   await page.keyboard.down('KeyW'); await waitGame(page, 1.2); await page.keyboard.up('KeyW');
   const s1 = await snap(page);
   const moved = Math.hypot(s1.x - s0.x, s1.z - s0.z);
   moved > 1 ? ok(`W walks forward (${moved.toFixed(1)} m)`) : fail(`W did not move the player (${moved.toFixed(2)} m)`);
   s1.frames > s0.frames + 5 ? ok(`frame loop keeps running (${s1.frames - s0.frames} frames in 1.2 s of game time)`) : fail('frame loop stalled');
-  await page.screenshot({ path: `${OUT}/03-walked.png` });
 
   await page.keyboard.press('Space');
   let peak = 0;
   for (let i = 0; i < 40; i++) { await sleep(25); peak = Math.max(peak, (await snap(page)).h); if (peak > 0.3) break; }
-  await page.screenshot({ path: `${OUT}/04-jump.png` });
   await waitGame(page, 1.0);
   const s2 = await snap(page);
   peak > 0.2 && s2.h === 0 ? ok(`Space jumps (${peak.toFixed(2)} m) and lands`) : fail(`jump peak ${peak.toFixed(2)} m, height after ${s2.h}`);
 
-  // Aim at each creature in turn and fire a dart until one is sedated.
-  let sedated = false;
-  for (let i = 0; i < 3 && !sedated; i++) {
-    const s = await snap(page);
-    const c = s.creatures[i];
-    const yaw = Math.atan2(-(c.x - s.x), -(c.z - s.z));
-    await page.evaluate((y) => { const g = (window as any).__paleo; g.input.yaw = y; g.input.pitch = -0.05; }, yaw);
-    await waitGame(page, 0.2);
-    await page.mouse.click(480, 270);
-    await waitGame(page, 0.4);
-    const after = await snap(page);
-    if (after.modes.includes('sedated')) sedated = true;
-  }
+  // Teleport next to a point, face it, press E.
+  const useAt = async (x: number, z: number, tx: number, tz: number) => {
+    await page.evaluate(([x, z, tx, tz]) => {
+      const g = (window as any).__paleo; const p = g.player();
+      p.pos.x = x; p.pos.z = z; g.input.yaw = Math.atan2(-(tx - x), -(tz - z)); g.input.pitch = -0.25;
+      for (const c of g.sim.creatures) { c.pos.x = 20; c.pos.z = 8; c.mode = 'wander'; } // keep K-6 out of the way
+    }, [x, z, tx, tz]);
+    await waitGame(page, 0.3); await page.keyboard.press('KeyE'); await waitGame(page, 0.4);
+  };
+  await useAt(-38, -3.3, -38, -4.7);
+  const checkedIn = await page.evaluate(() => (window as any).__paleo.sim.objectives.checkin);
+  checkedIn ? ok('E at the front desk checks in') : fail('front desk check-in did not happen');
+  await page.screenshot({ path: `${OUT}/03-checked-in.png` });
+
+  await useAt(-20, -8, -18.85, -8);
+  const armed = await page.evaluate(() => (window as any).__paleo.player().weapons as string[]);
+  armed.includes('tranq') ? ok('dart rifle can be picked up in Security') : fail(`no dart rifle after pickup (${armed.join(',')})`);
+  await page.screenshot({ path: `${OUT}/04-security.png` });
+
+  // K-6 placed 7 m ahead in the corridor; one dart should sedate it.
+  await page.evaluate(() => {
+    const g = (window as any).__paleo; const p = g.player();
+    p.pos.x = -20; p.pos.z = 0; g.input.yaw = -Math.PI / 2; g.input.pitch = -0.05;
+    const c = g.sim.creatures[0]; c.pos.x = -13; c.pos.z = 0; c.mode = 'wander'; c.path = [];
+  });
+  await waitGame(page, 0.3);
+  const d0 = await page.evaluate(() => (window as any).__paleo.player().ammo.tranq.mag);
+  await page.mouse.click(480, 270);
+  await waitGame(page, 0.6);
   const s3 = await snap(page);
-  s3.darts < 3 ? ok(`left click fires darts (${3 - s3.darts} fired)`) : fail('left click did not fire a dart');
-  sedated ? ok('a dart sedated a creature') : fail(`no creature sedated (modes: ${s3.modes.join(', ')})`);
+  const d1 = await page.evaluate(() => (window as any).__paleo.player().ammo.tranq.mag);
+  d1 < d0 ? ok('left click fires a dart') : fail('left click did not fire a dart');
+  s3.modes.includes('sedated') ? ok('a dart sedated K-6') : fail(`K-6 not sedated (modes: ${s3.modes.join(', ')})`);
   await page.screenshot({ path: `${OUT}/05-dart.png` });
+
+  // Stamina drains while sprinting.
+  const st0 = await page.evaluate(() => (window as any).__paleo.player().stamina);
+  await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW'); await waitGame(page, 2);
+  await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
+  const st1 = await page.evaluate(() => (window as any).__paleo.player().stamina);
+  st1 < st0 - 10 ? ok(`sprinting uses stamina (${st0.toFixed(0)} → ${st1.toFixed(0)})`) : fail(`stamina did not drain (${st0} → ${st1})`);
+
+  // Tab opens the notebook.
+  await page.keyboard.press('Tab'); await sleep(200);
+  (await page.locator('#notebook').isVisible()) ? ok('Tab opens the notebook') : fail('notebook did not open');
+  await page.screenshot({ path: `${OUT}/06-notebook.png` });
+  await page.locator('#notebook [data-tab=items]').click(); await sleep(150);
+  await page.screenshot({ path: `${OUT}/06b-items.png` });
+  await page.keyboard.press('Tab'); await sleep(200);
+  (await page.locator('#notebook').isHidden()) ? ok('Tab closes the notebook') : fail('notebook stayed open');
+
+  // Hide in a locker.
+  await useAt(-26.6, 4.5, -27.55, 4.5);
+  const hid = await page.evaluate(() => (window as any).__paleo.player().hidden);
+  hid ? ok(`E hides in a locker (${hid})`) : fail('could not hide in the locker');
+  await page.screenshot({ path: `${OUT}/07-hidden.png` });
+  await page.keyboard.press('KeyE'); await waitGame(page, 0.3);
+
+  // A look at the ravaged wet lab with the torch on.
+  await page.evaluate(() => { const g = (window as any).__paleo; const p = g.player(); p.pos.x = -12; p.pos.z = -3; g.input.yaw = Math.PI * 0.85; g.input.pitch = -0.35; });
+  await page.keyboard.press('KeyF'); await waitGame(page, 0.5);
+  await page.screenshot({ path: `${OUT}/08-wetlab.png` });
 
   await page.keyboard.press('KeyU'); await waitGame(page, 0.3);
   await page.keyboard.press('KeyU'); await waitGame(page, 0.6);
   const s4 = await snap(page);
   s4.stage === 2 ? ok('U steps the atmosphere to Uncanny') : fail(`stage is ${s4.stage} after pressing U twice`);
-  await page.screenshot({ path: `${OUT}/06-uncanny.png` });
+  await page.screenshot({ path: `${OUT}/09-uncanny.png` });
 
   // P pauses: game time and creatures must not move.
   const simTime = () => page.evaluate(() => (window as any).__paleo.sim.time as number);
@@ -110,7 +154,7 @@ async function main() {
   const crept = c0.some((c, i) => Math.hypot(c.x - c1[i].x, c.z - c1[i].z) > 1e-6);
   t1 === t0 && !crept ? ok('P pauses the game and creatures stay still') : fail(`pause leaked: time ${t0}→${t1}, creatures moved ${crept}`);
   (await page.locator('#paused').isVisible()) ? ok('pause banner shows') : fail('pause banner missing');
-  await page.screenshot({ path: `${OUT}/07-paused.png` });
+  await page.screenshot({ path: `${OUT}/10-paused.png` });
   await page.keyboard.press('KeyP'); await waitGame(page, 0.3);
   ok('P resumes the game');
 
@@ -121,7 +165,7 @@ async function main() {
   m0 === m1 ? ok('game is frozen while the menu is open') : fail('game kept running behind the menu');
   const rows = await page.locator('#settings .set-row').count();
   rows >= 8 ? ok(`menu has ${rows} settings`) : fail(`menu has only ${rows} settings`);
-  await page.screenshot({ path: `${OUT}/08-menu.png` });
+  await page.screenshot({ path: `${OUT}/11-menu.png` });
   await page.keyboard.press('Escape'); await sleep(150);
   (await page.locator('#menu').isHidden()) ? ok('Esc closes the menu') : fail('menu stayed open');
 
