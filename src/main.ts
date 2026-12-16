@@ -45,7 +45,8 @@ let acc = 0;
 let pending: Command[] = [];
 let last = performance.now();
 function loop(now: number) {
-  const frameDt = Math.min(0.1, (now - last) / 1000);
+  // rAF timestamps can be slightly older than performance.now() on the first frame, so never let dt go negative.
+  const frameDt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   acc += frameDt;
   input.stageFromOutside = sim.stage;

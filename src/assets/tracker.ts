@@ -41,7 +41,7 @@ export class MotionTracker {
   draw(blips: TrackerBlip[], dt: number, stage: number) {
     const { ctx } = this;
     const S = 256, cx = S / 2, cy = S * 0.78, R = S * 0.7;
-    this.sweep = (this.sweep + dt * 1.6) % 1;
+    this.sweep = (((this.sweep + Math.max(0, dt) * 1.6) % 1) + 1) % 1;
     const col = stage === 2 ? [255, 120, 120] : [120, 255, 170];
     const c = (a: number) => `rgba(${col[0]},${col[1]},${col[2]},${a})`;
     ctx.fillStyle = stage === 2 ? '#140405' : '#03100a';
@@ -52,7 +52,7 @@ export class MotionTracker {
     ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - R); ctx.stroke();
     // expanding sweep ring
     ctx.strokeStyle = c(0.7 * (1 - this.sweep)); ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(cx, cy, R * this.sweep, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, Math.max(0, R * this.sweep), Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
     // blips
     for (const b of blips) {
       const x = cx + (b.dx / this.range) * R, y = cy + (b.dz / this.range) * R;

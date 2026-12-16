@@ -380,7 +380,8 @@ export class GameRenderer {
       // rotate world offset into player-local (forward = -z)
       return { dx: dx * cy - dz * sy, dz: dx * sy + dz * cy, kind: k.kind };
     });
-    this.tracker.draw(blips, dt, s.stage);
+    // A bad 2D draw on the tracker screen should never stop the game loop.
+    try { this.tracker.draw(blips, dt, s.stage); } catch (err) { console.warn("tracker draw failed", err); }
 
     for (const t of this.tracers) {
       t.life -= dt;
