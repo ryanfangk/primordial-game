@@ -21,6 +21,8 @@ export const WALLS: Box[] = [
   { minX: 5.4, maxX: 6.6, minZ: 5.4, maxZ: 6.6, height: 1.2, id: 'crate1' },
   { minX: -7.6, maxX: -6.4, minZ: 3.4, maxZ: 4.6, height: 1.0, id: 'crate2' },
   { minX: -9.6, maxX: -6.8, minZ: 7.3, maxZ: 8.3, height: 0.9, id: 'desk' },
+  { minX: -10, maxX: -9.2, minZ: -0.5, maxZ: 0.5, height: 1.6, id: 'terminal' },
+  { minX: 9.4, maxX: 10, minZ: 7.5, maxZ: 8.5, height: 1.9, id: 'dispenserBox' },
 ];
 
 /** Boxes that block movement at floor level (door added while closed). */
