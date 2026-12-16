@@ -101,8 +101,29 @@ async function main() {
   s4.stage === 2 ? ok('U steps the atmosphere to Uncanny') : fail(`stage is ${s4.stage} after pressing U twice`);
   await page.screenshot({ path: `${OUT}/06-uncanny.png` });
 
-  await page.keyboard.press('KeyH'); await sleep(200);
-  await page.screenshot({ path: `${OUT}/07-help.png` });
+  // P pauses: game time and creatures must not move.
+  const simTime = () => page.evaluate(() => (window as any).__paleo.sim.time as number);
+  await page.keyboard.press('KeyP'); await sleep(150);
+  const t0 = await simTime(); const c0 = (await snap(page)).creatures;
+  await sleep(1200);
+  const t1 = await simTime(); const c1 = (await snap(page)).creatures;
+  const crept = c0.some((c, i) => Math.hypot(c.x - c1[i].x, c.z - c1[i].z) > 1e-6);
+  t1 === t0 && !crept ? ok('P pauses the game and creatures stay still') : fail(`pause leaked: time ${t0}→${t1}, creatures moved ${crept}`);
+  (await page.locator('#paused').isVisible()) ? ok('pause banner shows') : fail('pause banner missing');
+  await page.screenshot({ path: `${OUT}/07-paused.png` });
+  await page.keyboard.press('KeyP'); await waitGame(page, 0.3);
+  ok('P resumes the game');
+
+  // Esc opens the menu with settings and controls, and also freezes the game.
+  await page.keyboard.press('Escape'); await sleep(150);
+  const m0 = await simTime(); await sleep(800); const m1 = await simTime();
+  (await page.locator('#menu').isVisible()) ? ok('Esc opens the menu') : fail('Esc did not open the menu');
+  m0 === m1 ? ok('game is frozen while the menu is open') : fail('game kept running behind the menu');
+  const rows = await page.locator('#settings .set-row').count();
+  rows >= 8 ? ok(`menu has ${rows} settings`) : fail(`menu has only ${rows} settings`);
+  await page.screenshot({ path: `${OUT}/08-menu.png` });
+  await page.keyboard.press('Escape'); await sleep(150);
+  (await page.locator('#menu').isHidden()) ? ok('Esc closes the menu') : fail('menu stayed open');
 
   errors.length ? fail(`page errors:\n  ${errors.join('\n  ')}`) : ok('no console or page errors');
   await browser.close();

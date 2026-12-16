@@ -291,8 +291,14 @@ export class GameRenderer {
     this.tracers.push({ line, life: 0.25 });
   }
 
-  /** Per-frame visual sync. `alpha` unused for now (sim runs at display-ish rate). */
-  frame(s: SimState, dt: number, playerId: string) {
+  /** Comfort/feel options the renderer reads every frame. */
+  comfort = { headBob: 0.2, cameraShake: false, fov: 75 };
+
+  /**
+   * Per-frame visual sync. `view` carries the camera pose for this display frame: look angles come
+   * straight from the mouse (never quantised to sim ticks) and position is interpolated between sim steps.
+   */
+  frame(s: SimState, dt: number, playerId: string, view?: { yaw: number; pitch: number; x: number; z: number }) {
     const p = s.players[playerId];
     if (!p) return;
     if (this.stage !== s.stage) this.applyStage(s.stage);
@@ -300,11 +306,14 @@ export class GameRenderer {
     // Camera: eye height eases with stance, head bob from movement speed, shake on startle.
     this.eye += (EYE[p.stance] - this.eye) * Math.min(1, dt * 10);
     this.bob += dt * p.speed * 2.4;
-    const bobY = Math.sin(this.bob * 2) * 0.035 * Math.min(1, p.speed / 3);
+    // Gentle vertical-only bob, scaled by the setting and capped so sprinting doesn't sway more.
+    const bobY = Math.sin(this.bob * 2) * 0.03 * this.comfort.headBob * Math.min(1, p.speed / 3);
     this.shake = Math.max(0, this.shake - dt * 2);
-    const sh = this.shake * 0.06;
-    this.camera.position.set(p.pos.x + (Math.random() - 0.5) * sh, this.eye + p.height + bobY + (Math.random() - 0.5) * sh, p.pos.z);
-    this.camera.rotation.set(p.pitch, p.yaw, 0);
+    const sh = this.comfort.cameraShake ? this.shake * 0.05 : 0;
+    const vx = view?.x ?? p.pos.x, vz = view?.z ?? p.pos.z;
+    this.camera.position.set(vx + (Math.random() - 0.5) * sh, this.eye + p.height + bobY + (Math.random() - 0.5) * sh, vz);
+    this.camera.rotation.set(view?.pitch ?? p.pitch, view?.yaw ?? p.yaw, 0);
+    if (this.camera.fov !== this.comfort.fov) { this.camera.fov = this.comfort.fov; this.camera.updateProjectionMatrix(); }
 
     // Lights per stage with deterministic flicker from the sim.
     const L = STAGE_LOOK[s.stage];

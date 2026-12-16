@@ -6,7 +6,7 @@ import {
   angleTo, clamp, dist, forwardOf, lineClear, moveCircle, rayBoxes, rayCircle, rightOf, wrapAngle,
 } from './geometry.ts';
 import {
-  BREAKER_LABELS, CREATURE_STARTS, EXIT_Z, FREQUENCIES, INTERACTABLES, PLAYER_START, WAYPOINTS, collidables,
+  BREAKER_LABELS, CREATURE_STARTS, EXIT_Z, FREQUENCIES, INTERACTABLES, PLAYER_START, WAYPOINTS, collidables, insidePlayable, ROOM,
 } from './layout.ts';
 
 export const TUNING = {
@@ -104,6 +104,7 @@ function labelFor(s: SimState, id: string, base: string): string {
 export function step(s: SimState, commands: Command[], dt: number): SimEvent[] {
   const ev: SimEvent[] = [];
   for (const c of commands) applyCommand(s, c, ev);
+  const safe = Object.values(s.players).map((pl) => ({ pl, pos: { ...pl.pos } }));
   s.tick++;
   s.time += dt;
   s.flicker = computeFlicker(s);
@@ -112,6 +113,9 @@ export function step(s: SimState, commands: Command[], dt: number): SimEvent[] {
   for (const c of s.creatures) updateCreature(s, c, dt, ev);
   updatePhantom(s, dt, ev);
   updateTracker(s, dt, ev);
+  // Last line of defence: nothing (knockback included) may leave the playable area.
+  for (const { pl, pos } of safe) if (!insidePlayable(pl.pos, s.doorOpen)) pl.pos = insidePlayable(pos, s.doorOpen) ? pos : { ...pl.checkpoint };
+  for (const c of s.creatures) if (!insidePlayable(c.pos, s.doorOpen)) { c.pos.x = clamp(c.pos.x, -ROOM.half + 0.7, ROOM.half - 0.7); c.pos.z = clamp(c.pos.z, -ROOM.half + 0.7, ROOM.half - 0.7); }
   return ev;
 }
 

@@ -14,6 +14,16 @@ export function wrapAngle(a: number): number {
 
 /** Move a circle by (dx,dz) with per-axis resolution against boxes (wall sliding). */
 export function moveCircle(p: Vec2, dx: number, dz: number, r: number, boxes: Box[]): void {
+  const len = Math.hypot(dx, dz), maxStep = Math.min(0.15, r * 0.5);
+  if (len > maxStep) {
+    const n = Math.ceil(len / maxStep);
+    for (let i = 0; i < n; i++) moveCircleStep(p, dx / n, dz / n, r, boxes);
+    return;
+  }
+  moveCircleStep(p, dx, dz, r, boxes);
+}
+
+function moveCircleStep(p: Vec2, dx: number, dz: number, r: number, boxes: Box[]): void {
   p.x += dx;
   for (const b of boxes) if (overlap(p, r, b)) p.x = dx > 0 ? b.minX - r - 1e-4 : b.maxX + r + 1e-4;
   p.z += dz;

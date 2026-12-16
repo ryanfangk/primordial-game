@@ -11,7 +11,7 @@
   <div id="vignette"></div>
   <div id="hud">
     <div class="panel tl"><div class="h">CALIBRATION BAY · TASKS</div><ul id="tasks"></ul></div>
-    <div class="panel tr"><div id="stage" class="stage s0"></div><div class="hint">[H] controls</div></div>
+    <div class="panel tr"><div id="stage" class="stage s0"></div><div class="hint">[Esc] menu · [P] pause</div></div>
     <div class="panel bl">
       <div class="h">COMPOSURE</div><div id="composure"><div id="composure-fill"></div></div>
       <div id="ammo"></div>
@@ -19,26 +19,42 @@
     <div id="prompt"></div>
     <div id="toasts"></div>
   </div>
-  <div id="help" class="panel hidden">
-    <div class="h">CONTROLS</div>
-    <table>
-      <tr><td>W A S D</td><td>Move</td></tr>
-      <tr><td>Mouse</td><td>Look</td></tr>
-      <tr><td>Shift</td><td>Sprint (loud)</td></tr>
-      <tr><td>Space</td><td>Jump</td></tr>
-      <tr><td>C / Ctrl</td><td>Crouch / sneak (quiet)</td></tr>
-      <tr><td>E</td><td>Interact</td></tr>
-      <tr><td>F</td><td>Flashlight (calm specimens back off it)</td></tr>
-      <tr><td>Left click</td><td>Tranquilizer dart (sedates 12s)</td></tr>
-      <tr><td>Q</td><td>Throw acoustic lure</td></tr>
-      <tr><td>Right click (hold) / Tab</td><td>Motion tracker</td></tr>
-      <tr><td>U</td><td>Cycle atmosphere: Normal → Slightly Off → Uncanny</td></tr>
-      <tr><td>R</td><td>Reset the testbed</td></tr>
-      <tr><td>H</td><td>Show / hide this guide</td></tr>
-      <tr><td>Esc</td><td>Pause</td></tr>
-    </table>
-    <p class="note">Nothing here can kill you. Contact costs composure; at zero you wake at the entrance with progress kept. The dispenser (southeast) restocks darts and lures.</p>
+  <div id="menu" class="hidden">
+    <div class="menu-card">
+      <div class="kicker">PAUSED · MENU</div>
+      <div class="menu-actions">
+        <button id="resume" class="btn">Resume</button>
+        <button id="restart" class="btn ghost">Restart level</button>
+      </div>
+      <div class="menu-cols">
+        <div>
+          <div class="h">SETTINGS</div>
+          <div id="settings"></div>
+        </div>
+        <div>
+          <div class="h">CONTROLS</div>
+          <table class="controls">
+            <tr><td>W A S D</td><td>Move</td></tr>
+            <tr><td>Mouse</td><td>Look</td></tr>
+            <tr><td>Shift</td><td>Sprint (loud)</td></tr>
+            <tr><td>Space</td><td>Jump</td></tr>
+            <tr><td>C / Ctrl</td><td>Crouch / sneak (quiet)</td></tr>
+            <tr><td>E</td><td>Interact</td></tr>
+            <tr><td>F</td><td>Flashlight (calm specimens back off it)</td></tr>
+            <tr><td>Left click</td><td>Tranquilizer dart (sedates 12s)</td></tr>
+            <tr><td>Q</td><td>Throw acoustic lure</td></tr>
+            <tr><td>Right click (hold) / Tab</td><td>Motion tracker</td></tr>
+            <tr><td>U</td><td>Cycle atmosphere: Normal → Slightly Off → Uncanny</td></tr>
+            <tr><td>R</td><td>Restart level</td></tr>
+            <tr><td>P</td><td>Pause (everything freezes)</td></tr>
+            <tr><td>Esc</td><td>This menu</td></tr>
+          </table>
+          <p class="note">Nothing here can kill you. Contact costs composure; at zero you wake at the entrance with progress kept.</p>
+        </div>
+      </div>
+    </div>
   </div>
+  <div id="paused" class="hidden"><div>PAUSED</div><small>Press P to resume</small></div>
   <div id="complete"><div>SLICE COMPLETE</div><small>Press R to run it again, or U to keep exploring the atmosphere stages.</small></div>
   <div id="overlay">
     <div class="card">
@@ -46,7 +62,7 @@
       <h1 id="overlay-title">Calibration Bay</h1>
       <p>A Corvane Institute test chamber. Three escaped Lineage-K "Wader" specimens are loose in the bay.
         Restore the room and open the security door, using non-lethal tools to keep them calm.</p>
-      <p class="small">WASD move · Mouse look · Shift sprint · C crouch · E interact · F flashlight · Left click dart · Q lure · Right click / Tab tracker · U atmosphere · H help</p>
+      <p class="small">WASD move · Mouse look · Shift sprint · C crouch · E interact · F flashlight · Left click dart · Q lure · Right click / Tab tracker · U atmosphere · P pause · Esc menu and settings</p>
       <p id="touch-note" class="warn hidden">This testbed needs a keyboard and mouse. Open it in a desktop browser (Chrome, Edge or Firefox); phones and tablets aren't supported yet.</p>
       <div id="overlay-cta" class="cta">Click to begin (headphones recommended)</div>
     </div>

@@ -11,8 +11,14 @@ export class Input {
   private queue: Command[] = [];
   private trackerHeld = false;
   private trackerToggled = false;
-  sensitivity = 0.0022;
-  onToggleHelp: () => void = () => {};
+  /** Radians per raw mouse count at sensitivity 1 (about 0.1° per count, a typical shooter default). */
+  static readonly BASE_SENS = 0.0018;
+  sensitivity = 1;
+  invertY = false;
+  /** P toggles this; while true no look or game input is applied. */
+  paused = false;
+  onPauseToggle: () => void = () => {};
+  onMenu: () => void = () => {};
   private stage: Stage = 0;
   private canvas: HTMLElement;
   private playerId: string;
@@ -22,13 +28,16 @@ export class Input {
     this.playerId = playerId;
     document.addEventListener('pointerlockchange', () => { if (this.testMode) return; this.locked = document.pointerLockElement === canvas; if (!this.locked) this.keys.clear(); });
     document.addEventListener('mousemove', (e) => {
-      if (!this.locked) return;
-      this.yaw -= e.movementX * this.sensitivity;
-      this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch - e.movementY * this.sensitivity));
+      if (!this.locked || this.paused) return;
+      // Some browsers emit a huge one-off delta when the pointer re-locks; drop those spikes.
+      if (Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return;
+      const k = Input.BASE_SENS * this.sensitivity;
+      this.yaw -= e.movementX * k;
+      this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - e.movementY * k * (this.invertY ? -1 : 1)));
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('mousedown', (e) => {
-      if (!this.locked) return;
+      if (!this.locked || this.paused) return;
       if (e.button === 0) this.push({ type: 'USE_TOOL', playerId, tool: 'dart' });
       if (e.button === 2) { this.trackerHeld = true; this.syncTracker(); }
     });
@@ -37,10 +46,12 @@ export class Input {
     // don't fire. Capture phase so nothing else sees them first. Escape still pauses.
     addEventListener('keydown', (e) => {
       if (!this.locked) return;
-      if (e.code === 'Escape') { document.exitPointerLock(); return; }
+      if (e.code === 'Escape') { if (this.testMode) this.onMenu(); else document.exitPointerLock(); return; }
       e.preventDefault();
       e.stopPropagation();
       if (e.repeat) return;
+      if (e.code === 'KeyP') { this.onPauseToggle(); return; }
+      if (this.paused) return;
       this.keys.add(e.code);
       switch (e.code) {
         case 'Space': this.push({ type: 'JUMP', playerId }); break;
@@ -50,7 +61,6 @@ export class Input {
         case 'Tab': this.trackerToggled = !this.trackerToggled; this.syncTracker(); break;
         case 'KeyU': this.stage = ((this.stageFromOutside + 1) % 3) as Stage; this.push({ type: 'SET_STAGE', stage: this.stage }); break;
         case 'KeyR': this.push({ type: 'RESET' }); break;
-        case 'KeyH': this.onToggleHelp(); break;
       }
     }, { capture: true });
     addEventListener('keyup', (e) => { if (this.locked) e.preventDefault(); this.keys.delete(e.code); });
@@ -74,13 +84,15 @@ export class Input {
       ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {})
       : Promise.resolve();
     void goFull.then(() => { if (document.fullscreenElement && kb?.lock) kb.lock().catch(() => {}); });
-    void Promise.resolve(this.canvas.requestPointerLock()).catch(() => {});
+    // Raw (unaccelerated) mouse input where the browser supports it, like a desktop shooter.
+    const req = (opts?: object) => Promise.resolve((this.canvas.requestPointerLock as (o?: object) => unknown).call(this.canvas, opts));
+    void req({ unadjustedMovement: true }).catch(() => req().catch(() => {}));
   }
   private push(c: Command) { this.queue.push(c); }
 
   /** Drain commands for this frame (continuous MOVE + LOOK first, then discrete actions). */
   drain(): Command[] {
-    const k = (c: string) => this.keys.has(c);
+    const k = (c: string) => !this.paused && this.keys.has(c);
     const forward = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0);
     const strafe = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0);
     const out: Command[] = [

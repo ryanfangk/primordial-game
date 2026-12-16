@@ -32,6 +32,13 @@ export function collidables(doorOpen: boolean): Box[] {
   return b;
 }
 
+/** True if a point is somewhere a body may legally stand (inside the bay, or the vestibule once open). */
+export function insidePlayable(p: Vec2, doorOpen: boolean): boolean {
+  const inRoom = Math.abs(p.x) < ROOM.half && Math.abs(p.z) < ROOM.half;
+  const inVest = doorOpen && p.x > VESTIBULE.minX && p.x < VESTIBULE.maxX && p.z > VESTIBULE.minZ && p.z <= -ROOM.half + 0.01;
+  return inRoom || inVest;
+}
+
 export const PLAYER_START: Vec2 = { x: 0, z: 8 };
 export const CREATURE_STARTS: Vec2[] = [{ x: 0, z: -7 }, { x: 7.5, z: -7.5 }, { x: -7.5, z: -3 }];
 export const EXIT_Z = -11.2;

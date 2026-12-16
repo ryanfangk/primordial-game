@@ -25,9 +25,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 #vignette { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 160px rgba(0,0,0,0.9); }
 #vignette.hit { animation: hit 1.2s ease-out; }
 @keyframes hit { 0% { box-shadow: inset 0 0 260px rgba(200,20,20,0.9); } 100% { box-shadow: inset 0 0 160px rgba(0,0,0,0.9); } }
-#help { top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 13px; padding: 16px 20px; max-width: 520px; }
-#help td { padding: 2px 12px 2px 0; } #help td:first-child { color: #7dffb0; white-space: nowrap; }
-#help .note { opacity: 0.75; margin-bottom: 0; }
 .hidden { display: none !important; }
 #complete { position: fixed; top: 40%; width: 100%; text-align: center; font-size: 34px; letter-spacing: .3em; color: #7dffb0; opacity: 0; transition: opacity 1s; pointer-events: none; }
 #complete small { display: block; font-size: 13px; letter-spacing: 0; color: #d8e4dc; margin-top: 10px; }
@@ -40,3 +37,23 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 .cta { margin-top: 18px; padding: 10px; text-align: center; border: 1px solid #7dffb0; color: #7dffb0; }
 #fatal { position: fixed; left: 12px; right: 12px; bottom: 90px; max-height: 40%; overflow: auto; background: rgba(60,0,0,0.92); color: #ffd0c8; padding: 10px; font-size: 12px; white-space: pre-wrap; z-index: 10; }
 .card .warn { color: #ffb070; border-left: 3px solid #ffb070; padding-left: 8px; }
+
+/* Menu (Esc): settings + controls. Game is frozen while it shows. */
+#menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.72); z-index: 20; cursor: default; }
+.menu-card { width: min(980px, 94vw); max-height: 92vh; overflow: auto; padding: 22px 26px; border: 1px solid rgba(125,255,176,0.35); background: rgba(4,12,9,0.95); }
+.menu-card .kicker { color: #7dffb0; letter-spacing: .2em; font-size: 11px; }
+.menu-actions { display: flex; gap: 10px; margin: 12px 0 18px; }
+.menu-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.menu-cols .h { color: #7dffb0; font-size: 11px; letter-spacing: .15em; margin-bottom: 8px; }
+.controls td { padding: 2px 12px 2px 0; font-size: 13px; } .controls td:first-child { color: #7dffb0; white-space: nowrap; }
+.menu-card .note { opacity: .7; font-size: 12px; }
+.set-row { display: grid; grid-template-columns: 1fr 140px 52px; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; border-bottom: 1px solid rgba(125,255,176,0.08); cursor: pointer; }
+.set-row input[type=checkbox] { justify-self: start; width: 18px; height: 18px; accent-color: #7dffb0; }
+.set-row input[type=range] { width: 140px; accent-color: #7dffb0; }
+.set-val { text-align: right; opacity: .8; font-variant-numeric: tabular-nums; }
+.btn { font: inherit; font-size: 14px; padding: 8px 18px; color: #04130b; background: #7dffb0; border: 0; cursor: pointer; }
+.btn.ghost { background: transparent; color: #7dffb0; border: 1px solid rgba(125,255,176,0.5); margin-top: 12px; }
+.menu-actions .btn.ghost { margin-top: 0; }
+#paused { position: fixed; top: 40%; left: 0; right: 0; text-align: center; color: #fff; font-size: 34px; letter-spacing: .3em; text-shadow: 0 0 12px #000; z-index: 15; pointer-events: none; }
+#paused small { display: block; font-size: 13px; letter-spacing: .1em; opacity: .75; margin-top: 8px; }
+@media (max-width: 760px) { .menu-cols { grid-template-columns: 1fr; } }

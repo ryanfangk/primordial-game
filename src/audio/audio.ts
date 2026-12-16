@@ -6,6 +6,8 @@ export class AudioEngine {
   ctx: AudioContext | null = null;
   private master!: GainNode;
   private sfx!: GainNode;
+  private music!: GainNode;
+  private vol = { musicOn: true, music: 0.6, sfx: 0.9 };
   private noiseBuf!: AudioBuffer;
   private amb: { stage: GainNode[]; hum: OscillatorNode[] } = { stage: [], hum: [] };
   private stage: Stage = 0;
@@ -19,11 +21,30 @@ export class AudioEngine {
     const comp = ctx.createDynamicsCompressor();
     this.master.connect(comp).connect(ctx.destination);
     this.sfx = ctx.createGain(); this.sfx.connect(this.master);
+    this.music = ctx.createGain(); this.music.connect(this.master);
+    this.applyVolumes();
     this.noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = this.noiseBuf.getChannelData(0);
     let last = 0;
     for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = w * 0.5 + last * 3; }
     this.buildAmbience();
+  }
+
+  /** Music/ambience on-off and volume, effects volume. Safe to call before start(). */
+  setVolumes(musicOn: boolean, music: number, sfx: number) {
+    this.vol = { musicOn, music, sfx };
+    this.applyVolumes();
+  }
+  private applyVolumes() {
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime;
+    this.music.gain.setTargetAtTime(this.vol.musicOn ? this.vol.music : 0, t, 0.1);
+    this.sfx.gain.setTargetAtTime(this.vol.sfx, t, 0.05);
+  }
+  /** Suspend all sound while paused. */
+  setPaused(paused: boolean) {
+    if (!this.ctx) return;
+    void (paused ? this.ctx.suspend() : this.ctx.resume());
   }
 
   setListener(x: number, y: number, z: number, yaw: number) {
@@ -121,7 +142,7 @@ export class AudioEngine {
   // ---------------------------------------------------------------- ambience
   private buildAmbience() {
     const ctx = this.ctx!;
-    const layer = () => { const g = ctx.createGain(); g.gain.value = 0; g.connect(this.master); return g; };
+    const layer = () => { const g = ctx.createGain(); g.gain.value = 0; g.connect(this.music); return g; };
     // Stage 0: HVAC (filtered noise) + 60Hz mains hum
     const s0 = layer();
     const hvac = ctx.createBufferSource(); hvac.buffer = this.noiseBuf; hvac.loop = true;

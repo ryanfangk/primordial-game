@@ -35,3 +35,16 @@ console.log('OK: deterministic, power+frequency solved, stage =', a.s.stage, 'cr
   if (peak < 0.5 || s.players.p1.height !== 0) { console.error('jump failed, peak', peak); process.exit(1); }
   console.log('OK: jump peak', peak.toFixed(2), 'm, landed');
 }
+
+// Knockback next to a wall must never push the player out of the bay.
+{
+  const s = createSim(5);
+  const p = s.players.p1;
+  for (const [px, pz, cx, cz] of [[9.6, 0, 8.7, 0], [-9.6, 5, -8.7, 5], [0, 9.6, 0, 8.7], [9.6, 9.6, 8.8, 8.8]]) {
+    p.pos = { x: px, z: pz }; p.composure = 100;
+    const c = s.creatures[0]; c.pos = { x: cx, z: cz }; c.mode = 'stalk';
+    for (let i = 0; i < 30; i++) step(s, [], 1 / 60);
+    if (Math.abs(p.pos.x) >= 10 || Math.abs(p.pos.z) >= 10) { console.error('pushed out of bounds at', px, pz, '->', p.pos); process.exit(1); }
+  }
+  console.log('OK: knockback keeps the player inside the walls');
+}
