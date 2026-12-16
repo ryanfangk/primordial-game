@@ -167,4 +167,14 @@ for (const w of ['smg', 'flame', 'tranq'] as const) {
   if (!found) fail('flashlight while hidden did not give you away');
   console.log('OK: hiding works; a lit flashlight gets you found');
 }
+{
+  // Every hide spot can be entered from its exit point while looking at the cover.
+  const s = createSim(7); const pid = Object.keys(s.players)[0]; const p = s.players[pid];
+  for (const h of HIDE_SPOTS) {
+    p.pos.x = h.exit.x; p.pos.z = h.exit.z; p.yaw = Math.atan2(-(h.pos.x - h.exit.x), -(h.pos.z - h.exit.z));
+    const f = getFocus(s, pid);
+    if (f?.id !== h.id) fail(`hide spot ${h.id} is not offered from its exit point (got ${f?.id ?? 'nothing'})`);
+  }
+  console.log(`OK: all ${HIDE_SPOTS.length} hide spots can be entered`);
+}
 console.log('ALL OK');

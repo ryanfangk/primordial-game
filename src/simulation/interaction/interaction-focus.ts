@@ -42,7 +42,17 @@ export function getFocus(s: SimState, playerId: string): { id: string; label: st
     if (!interactableAvailable(s, it.id)) continue;
     consider(it.id, it.pos, labelFor(s, it.id, it.label));
   }
-  for (const h of HIDE_SPOTS) consider(h.id, h.exit, h.kind === 'locker' ? 'Hide in the locker' : 'Hide underneath', 1.4);
+  // A hide spot is reached from its exit point and aimed at by looking toward the cover itself, so
+  // a console or screen on the same desk does not steal the prompt from it.
+  for (const h of HIDE_SPOTS) {
+    const d = dist(p.pos, h.exit);
+    if (d > 1.4) continue;
+    const to = dist(p.pos, h.pos);
+    const dot = ((h.pos.x - p.pos.x) * f.x + (h.pos.z - p.pos.z) * f.z) / Math.max(to, 1e-3);
+    if (dot < 0.6) continue;
+    const score = dot - d * 0.25 + 0.3;
+    if (score > bestScore) { bestScore = score; best = { id: h.id, label: h.kind === 'locker' ? 'Hide in the locker' : 'Hide underneath' }; }
+  }
   return best;
 }
 
