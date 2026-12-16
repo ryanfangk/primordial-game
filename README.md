@@ -72,3 +72,9 @@ src/main.ts   fixed 60 Hz sim step, render + audio react to events
 Co-op readiness: all state lives in `SimState` keyed by `playerId`, changes only through `Command`s,
 and uses a seeded RNG stored in state — so a server can run `step()` and clients can send commands
 later without touching rendering code.
+
+## Deploy
+
+`.github/workflows/deploy-pages.yml` builds and publishes to GitHub Pages on every push to `main`
+(Settings → Pages → Source: **GitHub Actions** must be selected once). The site is served at
+`https://ryanfangk.github.io/primordial-game/`.
