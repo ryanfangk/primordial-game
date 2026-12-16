@@ -40,6 +40,7 @@ const settings = loadSettings();
 function applySettings(s: Settings) {
   input.sensitivity = s.sensitivity;
   input.invertY = s.invertY;
+  input.wantFullscreen = s.fullscreen;
   view.comfort.headBob = s.headBob;
   view.comfort.cameraShake = s.cameraShake;
   view.comfort.fov = s.fov;

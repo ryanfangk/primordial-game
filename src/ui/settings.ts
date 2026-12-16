@@ -8,11 +8,12 @@ export interface Settings {
   musicOn: boolean;
   musicVolume: number;  // 0..1
   sfxVolume: number;    // 0..1
+  fullscreen: boolean;  // go fullscreen when play starts
 }
 
 export const DEFAULTS: Settings = {
   sensitivity: 1, invertY: false, fov: 75, headBob: 0.2, cameraShake: false,
-  musicOn: true, musicVolume: 0.6, sfxVolume: 0.9,
+  musicOn: true, musicVolume: 0.6, sfxVolume: 0.9, fullscreen: true,
 };
 
 const KEY = 'paleo-settings-v1';
@@ -36,6 +37,7 @@ const FIELDS: Field[] = [
   { key: 'cameraShake', label: 'Camera shake on scares', kind: 'toggle' },
   { key: 'musicOn', label: 'Music and ambience', kind: 'toggle' },
   { key: 'musicVolume', label: 'Music volume', kind: 'range', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'fullscreen', label: 'Play in fullscreen', kind: 'toggle' },
   { key: 'sfxVolume', label: 'Sound effects volume', kind: 'range', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
 ];
 
@@ -64,5 +66,17 @@ export function buildSettingsUI(root: HTMLElement, s: Settings, onChange: (s: Se
   const reset = document.createElement('button');
   reset.className = 'btn ghost'; reset.textContent = 'Reset to defaults';
   reset.addEventListener('click', (e) => { e.stopPropagation(); Object.assign(s, DEFAULTS); saveSettings(s); buildSettingsUI(root, s, onChange); onChange(s); });
-  root.appendChild(reset);
+  // Leave fullscreen with one click instead of holding Esc (Keyboard Lock makes Esc a long press).
+  const exitFs = document.createElement('button');
+  exitFs.className = 'btn ghost'; exitFs.id = 'exit-fullscreen';
+  const label = () => { exitFs.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Not in fullscreen'; exitFs.disabled = !document.fullscreenElement; };
+  label();
+  document.addEventListener('fullscreenchange', label);
+  exitFs.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const kb = (navigator as Navigator & { keyboard?: { unlock?: () => void } }).keyboard;
+    kb?.unlock?.();
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  });
+  root.append(exitFs, reset);
 }

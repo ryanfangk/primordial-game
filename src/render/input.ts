@@ -77,10 +77,12 @@ export class Input {
    * Start or resume play: fullscreen + Keyboard Lock (Chromium) so even Ctrl+W / Ctrl+T / Ctrl+N reach
    * the game instead of the browser, then pointer lock. Each step is best-effort.
    */
+  /** Set from settings: whether starting play goes fullscreen. */
+  wantFullscreen = true;
   lock() {
     if (this.testMode) { this.locked = true; document.dispatchEvent(new Event('paleo-test-start')); return; }
     const kb = (navigator as Navigator & { keyboard?: { lock?: (codes?: string[]) => Promise<void> } }).keyboard;
-    const goFull = !document.fullscreenElement && document.documentElement.requestFullscreen
+    const goFull = this.wantFullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen
       ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {})
       : Promise.resolve();
     void goFull.then(() => { if (document.fullscreenElement && kb?.lock) kb.lock().catch(() => {}); });
