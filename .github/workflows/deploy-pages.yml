@@ -35,6 +35,12 @@ jobs:
           name: play-test-screenshots
           path: test-results
           retention-days: 14
+      # Publish the latest play-test screenshots next to the game at /primordial-game/play-test/
+      - run: |
+          mkdir -p dist/play-test && cp test-results/*.png dist/play-test/
+          { echo '<!doctype html><meta charset="utf-8"><title>Play-test screenshots</title><body style="background:#111;color:#ddd;font-family:monospace">'
+            echo "<h1>Play-test ${GITHUB_SHA::7}</h1>"
+            for f in test-results/*.png; do n=$(basename "$f"); echo "<h3>$n</h3><img src=\"$n\" width=960>"; done; } > dist/play-test/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

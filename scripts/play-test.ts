@@ -17,6 +17,11 @@ const results: string[] = [];
 const ok = (msg: string) => { results.push(`PASS ${msg}`); console.log(`PASS ${msg}`); };
 const fail = (msg: string) => { results.push(`FAIL ${msg}`); console.error(`FAIL ${msg}`); };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// Software WebGL renders slowly, so wait on in-game time rather than wall-clock time.
+async function waitGame(page: Page, seconds: number) {
+  const t0 = await page.evaluate(() => (window as any).__paleo.sim.time as number);
+  await page.waitForFunction((t) => (window as any).__paleo.sim.time >= t, t0 + seconds, { timeout: 60000, polling: 20 });
+}
 
 type Snap = { frames: number; x: number; z: number; h: number; darts: number; stage: number; modes: string[]; creatures: { x: number; z: number }[] };
 const snap = (page: Page): Promise<Snap> => page.evaluate(() => {
@@ -28,9 +33,10 @@ const snap = (page: Page): Promise<Snap> => page.evaluate(() => {
 async function main() {
   for (let i = 0; i < 40; i++) { try { await fetch(URL); break; } catch { await sleep(250); } }
   const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(`console: ${m.text()}`); });
+  page.on('response', (r) => { if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) errors.push(`HTTP ${r.status()} ${r.url()}`); });
   await page.goto(URL);
 
   try {
@@ -51,23 +57,23 @@ async function main() {
   await page.screenshot({ path: `${OUT}/01-start-overlay.png` });
 
   await page.click('#overlay');
-  await sleep(500);
+  await waitGame(page, 0.5);
   (await page.locator('#overlay').isHidden()) ? ok('click to begin starts play') : fail('overlay still showing after click');
   const s0 = await snap(page);
   await page.screenshot({ path: `${OUT}/02-in-room.png` });
 
-  await page.keyboard.down('KeyW'); await sleep(1200); await page.keyboard.up('KeyW');
+  await page.keyboard.down('KeyW'); await waitGame(page, 1.2); await page.keyboard.up('KeyW');
   const s1 = await snap(page);
   const moved = Math.hypot(s1.x - s0.x, s1.z - s0.z);
   moved > 1 ? ok(`W walks forward (${moved.toFixed(1)} m)`) : fail(`W did not move the player (${moved.toFixed(2)} m)`);
-  s1.frames > s0.frames + 20 ? ok('frame loop keeps running') : fail('frame loop stalled');
+  s1.frames > s0.frames + 5 ? ok(`frame loop keeps running (${s1.frames - s0.frames} frames in 1.2 s of game time)`) : fail('frame loop stalled');
   await page.screenshot({ path: `${OUT}/03-walked.png` });
 
   await page.keyboard.press('Space');
   let peak = 0;
-  for (let i = 0; i < 10; i++) { await sleep(40); peak = Math.max(peak, (await snap(page)).h); }
+  for (let i = 0; i < 40; i++) { await sleep(25); peak = Math.max(peak, (await snap(page)).h); if (peak > 0.3) break; }
   await page.screenshot({ path: `${OUT}/04-jump.png` });
-  await sleep(600);
+  await waitGame(page, 1.0);
   const s2 = await snap(page);
   peak > 0.2 && s2.h === 0 ? ok(`Space jumps (${peak.toFixed(2)} m) and lands`) : fail(`jump peak ${peak.toFixed(2)} m, height after ${s2.h}`);
 
@@ -78,9 +84,9 @@ async function main() {
     const c = s.creatures[i];
     const yaw = Math.atan2(-(c.x - s.x), -(c.z - s.z));
     await page.evaluate((y) => { const g = (window as any).__paleo; g.input.yaw = y; g.input.pitch = -0.05; }, yaw);
-    await sleep(150);
-    await page.mouse.click(640, 360);
-    await sleep(400);
+    await waitGame(page, 0.2);
+    await page.mouse.click(480, 270);
+    await waitGame(page, 0.4);
     const after = await snap(page);
     if (after.modes.includes('sedated')) sedated = true;
   }
@@ -89,8 +95,8 @@ async function main() {
   sedated ? ok('a dart sedated a creature') : fail(`no creature sedated (modes: ${s3.modes.join(', ')})`);
   await page.screenshot({ path: `${OUT}/05-dart.png` });
 
-  await page.keyboard.press('KeyU'); await sleep(300);
-  await page.keyboard.press('KeyU'); await sleep(600);
+  await page.keyboard.press('KeyU'); await waitGame(page, 0.3);
+  await page.keyboard.press('KeyU'); await waitGame(page, 0.6);
   const s4 = await snap(page);
   s4.stage === 2 ? ok('U steps the atmosphere to Uncanny') : fail(`stage is ${s4.stage} after pressing U twice`);
   await page.screenshot({ path: `${OUT}/06-uncanny.png` });
