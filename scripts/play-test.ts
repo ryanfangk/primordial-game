@@ -20,7 +20,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // Software WebGL renders slowly, so wait on in-game time rather than wall-clock time.
 async function waitGame(page: Page, seconds: number) {
   const t0 = await page.evaluate(() => (window as any).__paleo.sim.time as number);
-  await page.waitForFunction((t) => (window as any).__paleo.sim.time >= t, t0 + seconds, { timeout: 60000, polling: 20 });
+  await page.waitForFunction((t) => (window as any).__paleo.sim.time >= t, t0 + seconds, { timeout: 240000, polling: 20 });
 }
 
 type Snap = { frames: number; x: number; z: number; h: number; darts: number; stage: number; modes: string[]; creatures: { x: number; z: number }[] };
