@@ -10,7 +10,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "sim:smoke": "node scripts/sim-smoke.ts"
+    "sim:smoke": "node scripts/sim-smoke.ts",
+    "play-test": "node scripts/play-test.ts"
   },
   "repository": {
     "type": "git",
@@ -24,7 +25,9 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "@types/three": "^0.187.0",
+    "playwright": "^1.66.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.4"
   },

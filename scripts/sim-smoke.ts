@@ -1,4 +1,3 @@
-declare const process: { exit(code: number): never };
 // Headless check: runs the sim with no browser, scripts a full solve, and verifies determinism.
 import { createSim, step, breakerSequenceText, FREQUENCIES, type Command, type SimState } from '../src/sim/index.ts';
 
@@ -26,3 +25,13 @@ const sa = JSON.stringify({ ...a.s }), sb = JSON.stringify({ ...b.s });
 if (sa !== sb) { console.error('NON-DETERMINISTIC'); process.exit(1); }
 if (!a.s.tasks.power || !a.s.tasks.frequency || a.s.stage !== 2) { console.error('progression failed'); process.exit(1); }
 console.log('OK: deterministic, power+frequency solved, stage =', a.s.stage, 'creature mode =', a.s.creatures.map((c) => c.mode).join(','));
+
+// Jump: rises, then lands back on the floor.
+{
+  const s = createSim(3);
+  step(s, [{ type: 'JUMP', playerId: 'p1' }], 1 / 60);
+  let peak = 0;
+  for (let i = 0; i < 90; i++) { step(s, [], 1 / 60); peak = Math.max(peak, s.players.p1.height); }
+  if (peak < 0.5 || s.players.p1.height !== 0) { console.error('jump failed, peak', peak); process.exit(1); }
+  console.log('OK: jump peak', peak.toFixed(2), 'm, landed');
+}

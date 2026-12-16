@@ -37,6 +37,7 @@ let playing = false;
 overlay.addEventListener('click', () => { playing = true; audio.start(); input.lock(); });
 // Backstop for shortcuts no page can cancel outside fullscreen (Ctrl+W, Ctrl+T): ask before leaving mid-game.
 addEventListener('beforeunload', (e) => { if (playing) { e.preventDefault(); e.returnValue = ''; } });
+document.addEventListener('paleo-test-start', () => overlay.classList.add('hidden'));
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === view.renderer.domElement;
   overlay.classList.toggle('hidden', locked);
@@ -44,6 +45,7 @@ document.addEventListener('pointerlockchange', () => {
   document.getElementById('overlay-cta')!.textContent = 'Click to resume';
 });
 
+const debug = { frames: 0 };
 let acc = 0;
 let pending: Command[] = [];
 let last = performance.now();
@@ -70,10 +72,12 @@ function loop(now: number) {
   const p = sim.players[PLAYER];
   audio.setListener(p.pos.x, 1.6, p.pos.z, p.yaw);
   audio.update(frameDt);
+  debug.frames++;
   try { view.frame(sim, frameDt, PLAYER); } catch (err) { showError(String((err as Error).stack ?? err)); return; }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 
 // Expose for debugging in the console: __paleo.sim
-(window as unknown as { __paleo: unknown }).__paleo = { sim, step };
+// Also the hook automated play-tests read: frame count, player and creature state.
+(window as unknown as { __paleo: unknown }).__paleo = { sim, step, debug, input, player: () => sim.players[PLAYER] };

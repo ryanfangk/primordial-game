@@ -16,6 +16,7 @@ export interface Box { minX: number; maxX: number; minZ: number; maxZ: number; h
 export type Command =
   | { type: 'MOVE'; playerId: string; forward: number; strafe: number; sprint: boolean; crouch: boolean }
   | { type: 'LOOK'; playerId: string; yaw: number; pitch: number }
+  | { type: 'JUMP'; playerId: string }
   | { type: 'INTERACT'; playerId: string }
   | { type: 'USE_TOOL'; playerId: string; tool: ToolId; active?: boolean }
   | { type: 'COMPLETE_TASK'; playerId: string; taskId: TaskId }
@@ -26,6 +27,7 @@ export type Command =
 // ---- Events (output of a tick; render/audio react to these) ----
 export type SimEvent =
   | { type: 'footstep'; playerId: string; stance: Stance; x: number; z: number }
+  | { type: 'jump'; playerId: string }
   | { type: 'interact'; id: string; ok: boolean }
   | { type: 'task_complete'; taskId: TaskId }
   | { type: 'puzzle_progress'; puzzleId: PuzzleId; value: number }
@@ -57,6 +59,8 @@ export interface PlayerState {
   pos: Vec2;
   yaw: number;   // 0 = facing -z (north)
   pitch: number; // carried for render/network; sim logic is planar
+  height: number; // feet above the floor (jumping); collision stays planar
+  vy: number;     // vertical speed, m/s
   intent: { forward: number; strafe: number; sprint: boolean; crouch: boolean };
   stance: Stance;
   speed: number;

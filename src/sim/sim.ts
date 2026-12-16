@@ -24,6 +24,7 @@ export const TUNING = {
   lureTime: 8, lureThrow: 7, maxLures: 2,
   trackerRange: 20,
   interactRange: 2.3,
+  jumpSpeed: 4.6, gravity: 14,
 };
 
 export function createSim(seed = 1): SimState {
@@ -59,7 +60,7 @@ function makeCreature(i: number, pos: Vec2): CreatureState {
 
 export function addPlayer(s: SimState, id: string): PlayerState {
   const p: PlayerState = {
-    id, pos: { ...PLAYER_START }, yaw: 0, pitch: 0,
+    id, pos: { ...PLAYER_START }, yaw: 0, pitch: 0, height: 0, vy: 0,
     intent: { forward: 0, strafe: 0, sprint: false, crouch: false },
     stance: 'walk', speed: 0, noise: 0, strideAcc: 0, composure: 100,
     darts: TUNING.maxDarts, lures: TUNING.maxLures, dartCooldown: 0,
@@ -122,6 +123,9 @@ function applyCommand(s: SimState, c: Command, ev: SimEvent[]): void {
   switch (c.type) {
     case 'MOVE':
       p.intent = { forward: clamp(c.forward, -1, 1), strafe: clamp(c.strafe, -1, 1), sprint: c.sprint, crouch: c.crouch };
+      break;
+    case 'JUMP':
+      if (p.height === 0 && !p.intent.crouch) { p.vy = TUNING.jumpSpeed; ev.push({ type: 'jump', playerId: p.id }); }
       break;
     case 'LOOK':
       p.yaw = wrapAngle(c.yaw); p.pitch = clamp(c.pitch, -1.4, 1.4);
@@ -292,6 +296,14 @@ function updatePlayer(s: SimState, p: PlayerState, dt: number, ev: SimEvent[]): 
   if (p.strideAcc >= TUNING.stride[p.stance]) {
     p.strideAcc = 0;
     ev.push({ type: 'footstep', playerId: p.id, stance: p.stance, x: p.pos.x, z: p.pos.z });
+  }
+  if (p.height > 0 || p.vy > 0) {
+    p.vy -= TUNING.gravity * dt;
+    p.height += p.vy * dt;
+    if (p.height <= 0) { // landing is a loud step
+      p.height = 0; p.vy = 0;
+      ev.push({ type: 'footstep', playerId: p.id, stance: 'sprint', x: p.pos.x, z: p.pos.z });
+    }
   }
   p.composure = Math.min(100, p.composure + dt * 2.5); // slow recovery
   if (s.doorOpen && !s.tasks.exit && p.pos.z < EXIT_Z) completeTask(s, 'exit', ev);

@@ -5,6 +5,8 @@ export class Input {
   yaw = 0;
   pitch = 0;
   locked = false;
+  /** ?test=1: automated play-tests drive input without real pointer lock or fullscreen. */
+  testMode = new URLSearchParams(location.search).has('test');
   private keys = new Set<string>();
   private queue: Command[] = [];
   private trackerHeld = false;
@@ -18,7 +20,7 @@ export class Input {
   constructor(canvas: HTMLElement, playerId: string) {
     this.canvas = canvas;
     this.playerId = playerId;
-    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === canvas; if (!this.locked) this.keys.clear(); });
+    document.addEventListener('pointerlockchange', () => { if (this.testMode) return; this.locked = document.pointerLockElement === canvas; if (!this.locked) this.keys.clear(); });
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return;
       this.yaw -= e.movementX * this.sensitivity;
@@ -41,6 +43,7 @@ export class Input {
       if (e.repeat) return;
       this.keys.add(e.code);
       switch (e.code) {
+        case 'Space': this.push({ type: 'JUMP', playerId }); break;
         case 'KeyE': this.push({ type: 'INTERACT', playerId }); break;
         case 'KeyF': this.push({ type: 'USE_TOOL', playerId, tool: 'flashlight' }); break;
         case 'KeyQ': this.push({ type: 'USE_TOOL', playerId, tool: 'lure' }); break;
@@ -65,6 +68,7 @@ export class Input {
    * the game instead of the browser, then pointer lock. Each step is best-effort.
    */
   lock() {
+    if (this.testMode) { this.locked = true; document.dispatchEvent(new Event('paleo-test-start')); return; }
     const kb = (navigator as Navigator & { keyboard?: { lock?: (codes?: string[]) => Promise<void> } }).keyboard;
     const goFull = !document.fullscreenElement && document.documentElement.requestFullscreen
       ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {})

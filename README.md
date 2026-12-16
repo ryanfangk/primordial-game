@@ -21,6 +21,7 @@ Needs Node 22.18+ (the smoke test runs TypeScript directly with Node's type stri
 |---|---|
 | W A S D / Mouse | Move / look |
 | Shift | Sprint (loud) |
+| Space | Jump |
 | C or Ctrl | Crouch / sneak (quiet, smaller sight range) |
 | E | Interact |
 | F | Flashlight (at Normal stage a beam in the face makes a specimen back off) |

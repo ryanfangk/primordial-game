@@ -303,7 +303,7 @@ export class GameRenderer {
     const bobY = Math.sin(this.bob * 2) * 0.035 * Math.min(1, p.speed / 3);
     this.shake = Math.max(0, this.shake - dt * 2);
     const sh = this.shake * 0.06;
-    this.camera.position.set(p.pos.x + (Math.random() - 0.5) * sh, this.eye + bobY + (Math.random() - 0.5) * sh, p.pos.z);
+    this.camera.position.set(p.pos.x + (Math.random() - 0.5) * sh, this.eye + p.height + bobY + (Math.random() - 0.5) * sh, p.pos.z);
     this.camera.rotation.set(p.pitch, p.yaw, 0);
 
     // Lights per stage with deterministic flicker from the sim.

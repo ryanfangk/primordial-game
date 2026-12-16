@@ -26,6 +26,15 @@ jobs:
       - run: npm ci
       - run: npm run sim:smoke
       - run: npm run build
+      # Play the built game in headless Chromium (software WebGL) before anything goes live.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run play-test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: play-test-screenshots
+          path: test-results
+          retention-days: 14
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
