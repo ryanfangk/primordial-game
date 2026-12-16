@@ -27,13 +27,25 @@ const snap = (page: Page): Promise<Snap> => page.evaluate(() => {
 
 async function main() {
   for (let i = 0; i < 40; i++) { try { await fetch(URL); break; } catch { await sleep(250); } }
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
   await page.goto(URL);
 
-  await page.waitForFunction(() => (window as any).__paleo?.debug.frames > 30, null, { timeout: 30000 });
+  try {
+    await page.waitForFunction(() => (window as any).__paleo?.debug.frames > 30, null, { timeout: 30000 });
+  } catch {
+    await page.screenshot({ path: `${OUT}/00-load-failed.png` });
+    const info = await page.evaluate(() => ({
+      fatal: document.getElementById('fatal')?.textContent ?? null,
+      frames: (window as any).__paleo?.debug.frames ?? 'no __paleo',
+      webgl: !!document.createElement('canvas').getContext('webgl2'),
+    }));
+    fail(`game did not start: ${JSON.stringify(info)}; errors: ${errors.join(' | ') || 'none'}`);
+    await browser.close();
+    return;
+  }
   const fatal = await page.locator('#fatal').count();
   fatal ? fail('red error box shown on load') : ok('game loads and renders frames');
   await page.screenshot({ path: `${OUT}/01-start-overlay.png` });
