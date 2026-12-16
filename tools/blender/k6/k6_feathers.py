@@ -54,8 +54,12 @@ def feather_material(img, name='K6Feather'):
     b.inputs['Sheen Weight'].default_value = 0.4
     return m
 
+PATCHES = []   # (center, radius) of raw, featherless patches on the mutant build
+
 def region(p):
     """Feather size and flow direction for a surface point, or None for bare skin."""
+    for c, r in PATCHES:
+        if (V(p) - V(c)).length < r * 0.8: return None
     x, y, z = p
     ay = abs(y)
     if x > 1.24: return None                                    # scaly snout and face

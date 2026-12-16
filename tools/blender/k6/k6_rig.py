@@ -82,15 +82,6 @@ def stalk_pose(rig, raised=False):
         rotate_world(rig, 'neck1', Y, -12); rotate_world(rig, 'neck2', Y, 6); rotate_world(rig, 'neck3', Y, 10)
     rotate_world(rig, 'neck2', Z, -8); rotate_world(rig, 'head', Y, 8); rotate_world(rig, 'head', Z, -10)
     rotate_world(rig, 'jaw', Y, 9)
-    # feet planted by IK: left foot forward, right foot back, knees kept forward
-    for tag, s, fx in (('L', 1, 0.17), ('R', -1, -0.10)):
-        tgt = bpy.data.objects.new(f'foot_target.{tag}', None); bpy.context.scene.collection.objects.link(tgt)
-        tgt.location = (fx, .16 * s, .05)
-        pole = bpy.data.objects.new(f'knee_pole.{tag}', None); bpy.context.scene.collection.objects.link(pole)
-        pole.location = (fx + 0.8, .2 * s, .5)
-        ik = rig.pose.bones[f'meta.{tag}'].constraints.new('IK')
-        ik.target = tgt; ik.pole_target = pole; ik.pole_angle = math.radians(-90); ik.chain_count = 3
-        rig.pose.bones[f'toe.{tag}'].rotation_mode = 'XYZ'
     # arms folded closer to the chest
     for tag, s in (('L', 1), ('R', -1)):
         rotate_world(rig, f'upperarm.{tag}', Y, -12)
@@ -113,3 +104,43 @@ def crouch(rig, drop=0.08):
     """Lower the body over planted feet so the knees bend."""
     rig.location.z -= drop
     bpy.context.view_layer.update()
+
+def aim(rig, bone, target):
+    """Turn a pose bone about its head so its tail points at a world-space target."""
+    bpy.context.view_layer.update()
+    pb = rig.pose.bones[bone]
+    M = rig.matrix_world @ pb.matrix
+    head = M.translation.copy()
+    cur = (rig.matrix_world @ pb.tail) - head
+    q = cur.rotation_difference(V(target) - head)
+    R = Matrix.Translation(head) @ q.to_matrix().to_4x4() @ Matrix.Translation(-head)
+    pb.matrix = rig.matrix_world.inverted() @ (R @ M)
+    bpy.context.view_layer.update()
+
+def plant_legs(rig, stride=((0.20, 22), (-0.07, 38))):
+    """Theropod leg: thigh forward and down to a forward knee, shin back to a high ankle,
+    a near-upright metatarsus, toes flat and pointing forward. Solved in each leg's side plane."""
+    L = {}
+    for b in ('thigh', 'shin', 'meta', 'toe'):
+        d = rig.data.bones[f'{b}.L']; L[b] = (d.tail_local - d.head_local).length
+    for (tag, s), (bx, back) in zip((('L', 1), ('R', -1)), stride):
+        bpy.context.view_layer.update()
+        hip = rig.matrix_world @ rig.pose.bones[f'thigh.{tag}'].head
+        y = .155 * s
+        ball = V((bx, y, .05))
+        a = math.radians(back)
+        ankle = ball + V((-math.sin(a), 0, math.cos(a))) * L['meta']
+        # two-bone solve in the x-z plane, knee in front of the hip-ankle line
+        h2 = V((hip.x, hip.z)); a2 = V((ankle.x, ankle.z))
+        d = (a2 - h2).length; d = min(d, L['thigh'] + L['shin'] - 1e-4)
+        u = (a2 - h2).normalized()
+        along = (L['thigh'] ** 2 - L['shin'] ** 2 + d * d) / (2 * d)
+        off = math.sqrt(max(0.0, L['thigh'] ** 2 - along * along))
+        perp = V((-u.y, u.x))
+        if perp.x < 0: perp = -perp
+        k2 = h2 + u * along + perp * off
+        knee = V((k2.x, (hip.y + y) / 2 + .03 * s, k2.y))
+        aim(rig, f'thigh.{tag}', knee)
+        aim(rig, f'shin.{tag}', ankle)
+        aim(rig, f'meta.{tag}', ball)
+        aim(rig, f'toe.{tag}', ball + V((L['toe'], .012 * s, -.03)))

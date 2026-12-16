@@ -12,7 +12,9 @@ os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 V = Vector
-SCALY = os.environ.get('STYLE', 'scaly') == 'scaly'
+STYLE = os.environ.get('STYLE', 'mutant')
+SCALY = STYLE == 'scaly'
+MUTANT = STYLE == 'mutant'   # feathered, with lab-made deformities
 
 def new_obj(name, bm):
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
@@ -87,8 +89,11 @@ def tube(name, pts, rkeys, n=40, ring=20, up=V((0, 0, 1))):
     loft(bm, catmull(pts, n), sec, ring=ring, up_hint=up)
     parts.append(new_obj(name, bm))
 
-TH = 1.2 if SCALY else 1.0
-TL = 1.22 if SCALY else 1.0
+TH = 1.2 if SCALY else (1.1 if MUTANT else 1.0)
+_F = ((0.82, .185, .50), (0.845, .205, .518), (0.80, .222, .54))
+# the mutant's right hand grew long: fingers reach further from the wrist
+FINGERS = {1: _F, -1: tuple((0.71 + (fx - .71) * 1.45, .2 + (fy - .2) * 1.3, .565 + (fz - .565) * 1.45) for fx, fy, fz in _F) if MUTANT else _F}
+TL = 1.22 if SCALY else (1.15 if MUTANT else 1.0)
 for s in (1, -1):
     # leg: muscular thigh, knee forward, calf, long metatarsus, toes
     tube('leg', [(0.10, .07 * s, .84), (0.07, .12 * s, .76), (0.21, .165 * s, .57), (0.12, .165 * s, .40), (0.0, .16 * s, .22), (0.06, .16 * s, .055)],
@@ -100,7 +105,7 @@ for s in (1, -1):
     # arm: folded wing-arm with three long fingers
     tube('arm', [(0.68, .09 * s, .82), (0.64, .14 * s, .77), (0.54, .185 * s, .645), (0.63, .2 * s, .585), (0.71, .2 * s, .565)],
          [(0, (.06, .07)), (0.2, (.05, .055)), (0.45, (.034, .036)), (0.7, (.03, .028)), (1, (.024, .02))], n=50, ring=18, up=V((0, 1, 0)))
-    for fx, fy, fz in ((0.82, .185, .50), (0.845, .205, .518), (0.80, .222, .54)):
+    for fx, fy, fz in FINGERS[s]:
         tube('finger', [(0.71, .2 * s, .565), ((0.71 + fx) / 2, ((0.2 + fy) / 2) * s, (0.565 + fz) / 2 + .01), (fx, fy * s, fz)], [(0, .014), (1, .009)], n=14, ring=10, up=V((0, 1, 0)))
 
 if SCALY:
@@ -134,6 +139,10 @@ if SCALY:
     _b.inputs['Base Color'].default_value = (0.42, 0.62, 0.58, 1)
     _b.inputs['Emission Color'].default_value = (0.45, 0.95, 0.9, 1); _b.inputs['Emission Strength'].default_value = 0.6
 M_EYE.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 1.0
+if MUTANT:
+    _b = M_EYE.node_tree.nodes['Principled BSDF']
+    _b.inputs['Base Color'].default_value = (0.35, 0.01, 0.005, 1)
+    _b.inputs['Emission Color'].default_value = (1.0, 0.04, 0.01, 1); _b.inputs['Emission Strength'].default_value = 2.5
 M_TOOTH = mat('tooth', (0.62, 0.55, 0.40), 0.35)
 M_CLAW = mat('claw', (0.08, 0.07, 0.06), 0.3)
 M_MOUTH = mat('mouth', (0.045, 0.012, 0.01), 0.45)
@@ -180,8 +189,9 @@ for s in (1, -1):
     piece('claw', cone_curved((0.125, .12 * s, .1), (1, 0, .6), .11, .011, (0, 1, 0), 2.4), M_CLAW)
     piece('claw', cone_curved((-0.03, .15 * s, .075), (-.5, 0, -1), .02, .006, (0, 1, 0), -.9), M_CLAW)
     # hand claws
-    for fx, fy, fz in ((0.82, .185, .50), (0.845, .205, .518), (0.80, .222, .54)):
-        piece('claw', cone_curved((fx, fy * s, fz), (.5, 0, -1), .05, .007, (0, 1, 0), 1.6), M_CLAW)
+    big = 1.8 if (MUTANT and s < 0) else 1.0
+    for fx, fy, fz in FINGERS[s]:
+        piece('claw', cone_curved((fx, fy * s, fz), (.5, 0, -1), .05 * big, .007 * big ** .6, (0, 1, 0), 1.6), M_CLAW)
 
 # ---- skin material: dark mottled hide, fine scales, larger scutes on snout and feet ----
 skin = bpy.data.materials.new('K6Skin'); skin.use_nodes = True
@@ -311,6 +321,91 @@ for s in (1, -1):
     bmesh.ops.transform(bm, matrix=Matrix.Translation((1.505, .021 * s, 1.078)) @ Matrix.Diagonal((.009, .004, .004, 1)), verts=bm.verts)
     piece('nostril', bm, M_PUPIL)
 
+# ---- mutant build: raw patches, bone growths, surgical staples, crooked extra teeth, a lab tag ----
+if MUTANT:
+    import k6_feathers
+    PATCHES = [((1.00, .065, .975), .075), ((0.30, -.15, .80), .11), ((0.12, .175, .62), .07),
+               ((-0.70, .03, .975), .085), ((0.55, 0.0, .935), .07), ((0.86, -.07, .92), .05)]
+    k6_feathers.PATCHES[:] = PATCHES
+    # raw-flesh mask on the body as a color attribute the skin shader reads
+    raw = body.data.color_attributes.new('raw', 'FLOAT_COLOR', 'POINT')
+    for i, v in enumerate(body.data.vertices):
+        r = 0.0
+        for c, rad in PATCHES:
+            d = (v.co - V(c)).length / rad
+            if d < 1: r = max(r, (1 - d) ** 0.6)
+        raw.data[i].color = (r, r, r, 1)
+    att = N.new('ShaderNodeAttribute'); att.attribute_name = 'raw'
+    edge = N.new('ShaderNodeTexNoise'); edge.inputs['Scale'].default_value = 11; edge.inputs['Detail'].default_value = 8; edge.inputs['Roughness'].default_value = 0.7; L.new(tc, edge.inputs['Vector'])
+    ragged = N.new('ShaderNodeMath'); ragged.operation = 'MULTIPLY_ADD'; L.new(edge.outputs['Fac'], ragged.inputs[0]); ragged.inputs[1].default_value = 1.1; L.new(att.outputs['Fac'], ragged.inputs[2])
+    rawc = N.new('ShaderNodeMapRange'); L.new(ragged.outputs[0], rawc.inputs['Value']); rawc.inputs['From Min'].default_value = 0.85; rawc.inputs['From Max'].default_value = 0.95
+    blot = N.new('ShaderNodeTexNoise'); blot.inputs['Scale'].default_value = 60; blot.inputs['Detail'].default_value = 10; L.new(tc, blot.inputs['Vector'])
+    streak = N.new('ShaderNodeTexWave'); streak.inputs['Scale'].default_value = 35; streak.inputs['Distortion'].default_value = 14; L.new(tc, streak.inputs['Vector'])
+    sk = N.new('ShaderNodeMapRange'); L.new(streak.outputs['Fac'], sk.inputs['Value']); sk.inputs['From Min'].default_value = 0.85; sk.inputs['From Max'].default_value = 1.0
+    flesh = mixc(mixc((0.11, 0.026, 0.022, 1), (0.04, 0.009, 0.009, 1), blot.outputs['Fac']), (0.30, 0.22, 0.18, 1), sk.outputs['Result'])
+    base_link = b.inputs['Base Color'].links[0]; old = base_link.from_socket; L.remove(base_link)
+    L.new(mixc(old, flesh, rawc.outputs['Result']), b.inputs['Base Color'])
+    rough = N.new('ShaderNodeMapRange'); L.new(rawc.outputs['Result'], rough.inputs['Value']); rough.inputs['To Min'].default_value = 0.55; rough.inputs['To Max'].default_value = 0.22
+    L.new(rough.outputs['Result'], b.inputs['Roughness'])
+    def surface(x, y, from_dir=V((0, 0, 1))):
+        hit, loc, nrm, _ = body.ray_cast(V((x, y, 0)) + from_dir * 2, -from_dir)
+        return (loc, nrm) if hit else (None, None)
+    M_BONE = mat('growth', (0.42, 0.36, 0.28), 0.4)
+    M_STEEL_EARLY = mat('steel', (0.55, 0.55, 0.57), 0.25); M_STEEL_EARLY.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 1.0
+    random.seed(21)
+    # bony spurs breaking out of the raw patch on the back and the shoulder
+    for cx, cy, n in ((0.55, 0.0, 9), (0.30, -0.12, 6), (-0.70, 0.03, 5)):
+        for i in range(n):
+            x = cx + random.uniform(-.05, .05); y = cy + random.uniform(-.035, .035)
+            loc, nrm = surface(x, y, V((0, -.6 if cy < -.05 else 0, 1)).normalized())
+            if loc is None: continue
+            d = (nrm + V((random.uniform(-.4, .1), random.uniform(-.3, .3), .3))).normalized()
+            piece('growth', cone_curved(loc - nrm * .006, d, random.uniform(.04, .1), random.uniform(.007, .013), V((0, 1, 0)), random.uniform(-.6, .6)), M_BONE)
+    # bony knobs over the eyes and along the top of the skull
+    for s in (1, -1):
+        for i, (x, yy) in enumerate(((1.27, .05), (1.30, .056), (1.335, .052), (1.22, .045), (1.18, .04))):
+            loc, nrm = surface(x, yy * s, V((0, .35 * s, 1)).normalized())
+            if loc is None: continue
+            d = (nrm + V((-.5, 0, 0))).normalized()
+            piece('growth', cone_curved(loc - nrm * .004, d, random.uniform(.012, .022), random.uniform(.006, .009), V((0, 1, 0)), -.3), M_BONE)
+    # a healed surgical scar across the top of the snout
+    for i in range(6):
+        x = 1.36 + i * .018
+        loc, nrm = surface(x, .004 * (i % 2 * 2 - 1))
+        if loc is None: continue
+        bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
+        rot = V((0, 0, 1)).rotation_difference(nrm).to_matrix().to_4x4()
+        bmesh.ops.transform(bm, matrix=Matrix.Translation(loc + nrm * .001) @ rot @ Matrix.Diagonal((.003, .02, .002, 1)), verts=bm.verts)
+        piece('staple', bm, M_STEEL_EARLY)
+    # a line of surgical staples across the raw patch on the left side of the neck
+    M_STEEL = mat('steel', (0.55, 0.55, 0.57), 0.25)
+    M_STEEL.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 1.0
+    for i in range(7):
+        x = 0.955 + i * .016; z = .99 - i * .007
+        hit, loc, nrm, _ = body.ray_cast(V((x, .4, z)), V((0, -1, 0)))
+        if not hit: continue
+        bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
+        tang = V((1, 0, -.45)).normalized()
+        rot = V((0, 0, 1)).rotation_difference(nrm).to_matrix().to_4x4()
+        bmesh.ops.transform(bm, matrix=Matrix.Translation(loc + nrm * .001) @ rot @ Matrix.Diagonal((.003, .016, .002, 1)), verts=bm.verts)
+        piece('staple', bm, M_STEEL)
+    # crooked extra teeth jutting from the gums outside the main row
+    for s in (1, -1):
+        for i in range(5):
+            x = 1.2 + random.uniform(0, .26)
+            w = interp(skull_keys, (x - 1.10) / 0.44)[0] * 0.95
+            z = 1.072 - (x - 1.10) * 0.085 - interp(skull_keys, (x - 1.10) / 0.44)[2] * 0.6
+            d = V((random.uniform(-.4, .4), .5 * s, -1)).normalized()
+            piece('tooth', cone_curved((x, w * s, z), d, random.uniform(.012, .022), .0042, (0, 1, 0), random.uniform(-.5, .5)), M_TOOTH)
+    # a numbered steel tag clamped round the left ankle
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=False, segments=20, radius1=.032 * TL, radius2=.032 * TL, depth=.018)
+    bmesh.ops.transform(bm, matrix=Matrix.Translation((0.026, .16, .15)) @ Matrix.Rotation(math.atan2(.06, .165), 4, 'Y'), verts=bm.verts)
+    o = piece('tag', bm, M_STEEL); sol = o.modifiers.new('sol', 'SOLIDIFY'); sol.thickness = .004
+    bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='sol')
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
+    bmesh.ops.transform(bm, matrix=Matrix.Translation((0.03, .16 + .032 * TL + .003, .135)) @ Matrix.Diagonal((.022, .002, .016, 1)), verts=bm.verts)
+    piece('tag', bm, M_STEEL)
+
 # ---- feathers ----
 from k6_feathers import feather_image, feather_material, place_cards, wing_and_tail_fans
 feathered = []
@@ -344,6 +439,8 @@ if os.environ.get('POSE', '1') == '1':
     bind(rig, body, feathered + [hard])
     stalk_pose(rig, raised=SCALY)
     crouch(rig, 0.085)
+    from k6_rig import plant_legs
+    plant_legs(rig)
 
 # ---- studio ----
 bpy.ops.mesh.primitive_plane_add(size=30); ground = bpy.context.object
@@ -372,6 +469,14 @@ VIEWS = {
     'feet': ((0.75, -0.95, 0.3), (0.05, -.05, 0.08), 50),
     'front': ((3.6, -0.6, 1.0), (0.3, 0, 0.8), 50),
 }
+rigo = bpy.data.objects.get('K6Rig')
+if rigo:
+    bpy.context.view_layer.update()
+    hp = rigo.matrix_world @ rigo.pose.bones['head'].head; ht = rigo.matrix_world @ rigo.pose.bones['head'].tail
+    hc = (hp + ht) / 2
+    VIEWS['head'] = (tuple(hc + V((0.5, -0.75, 0.12))), tuple(hc), 50)
+    VIEWS['head_front'] = (tuple(hc + V((0.75, -0.3, -0.05))), tuple(hc), 55)
+    VIEWS['neck'] = (tuple(hc + V((0.2, 0.95, 0.05))), tuple(hc + V((-0.3, 0, -0.08))), 45)
 for name in os.environ.get('VIEWS', 'side,three_quarter,head').split(','):
     loc, tgt, lens = VIEWS[name]
     cam.location = loc; cam.data.lens = lens
