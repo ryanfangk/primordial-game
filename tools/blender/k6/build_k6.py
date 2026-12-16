@@ -12,7 +12,7 @@ os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 V = Vector
-STYLE = os.environ.get('STYLE', 'mutant')
+STYLE = os.environ.get('STYLE', 'feathered')
 SCALY = STYLE == 'scaly'
 MUTANT = STYLE == 'mutant'   # feathered, with lab-made deformities
 
@@ -139,7 +139,7 @@ if SCALY:
     _b.inputs['Base Color'].default_value = (0.42, 0.62, 0.58, 1)
     _b.inputs['Emission Color'].default_value = (0.45, 0.95, 0.9, 1); _b.inputs['Emission Strength'].default_value = 0.6
 M_EYE.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 1.0
-if MUTANT:
+if not SCALY:   # red glowing eyes on the feathered build (Ryan, Dec 16)
     _b = M_EYE.node_tree.nodes['Principled BSDF']
     _b.inputs['Base Color'].default_value = (0.35, 0.01, 0.005, 1)
     _b.inputs['Emission Color'].default_value = (1.0, 0.04, 0.01, 1); _b.inputs['Emission Strength'].default_value = 2.5
