@@ -5,8 +5,10 @@ import type { SimState, Stage } from '../../simulation/state/simulation-state-ty
 import {
   BREAKER_LABELS, DOORS, FREQUENCIES, H, HIDE_SPOTS, INTERACTABLES, PROPS, ROOMS, WALLS, WINDOWS, roomAt, roomLit, type Room,
 } from '../../simulation/world/stage1-layout.ts';
-import { MergedMeshBuilder, createPalette, decalTexture, rng, surface, type DecalKind, type Palette, type Surface, type Frame } from '../prop/merged-mesh-builder.ts';
+import { interactableAvailable } from '../../simulation/interaction/interaction-focus.ts';
+import { MergedMeshBuilder, createPalette, decalTexture, doorSignTexture, rng, surface, type DecalKind, type Palette, type Surface, type Frame } from '../prop/merged-mesh-builder.ts';
 import { bin, buildProp, chair, fireExtinguisher, glassShards, mug, paperStack, plant, remains, wallClock, type Cond } from '../prop/prop-builders.ts';
+import { beginItem, endItem, setPlacementRecording, setPlacementRoom, recordPickupSpot } from '../prop/prop-placement-audit.ts';
 import { TextPanel } from '../texture/text-panel-texture.ts';
 
 export const ATRIUM_H = 8.5;
@@ -22,6 +24,7 @@ export class LevelView {
   group = new THREE.Group();
   P: Palette;
   sun: THREE.DirectionalLight;
+  atriumFill: THREE.PointLight;
   private lights: RoomLight[] = [];
   private pickups = new Map<string, THREE.Object3D>();
   private breakerLevers: THREE.Object3D[] = [];
@@ -38,22 +41,32 @@ export class LevelView {
     this.P = createPalette();
     const P = this.P;
     this.group.name = 'level';
-    for (const room of ROOMS) this.buildRoom(room, quality);
+    setPlacementRecording(true);
+    for (const room of ROOMS) { setPlacementRoom(room.id); this.buildRoom(room, quality); }
+    setPlacementRoom('');
     this.buildWalls();
     this.buildAtrium();
     this.buildOutside();
     this.buildDoorsAndPanels();
     this.buildPickups();
+    setPlacementRecording(false);
 
     this.sun = new THREE.DirectionalLight(0xffe2b0, 3.2);
-    this.sun.position.set(-50, 22, 18);
-    this.sun.target.position.set(-38, 0, 0);
-    this.sun.castShadow = quality === 'high';
-    this.sun.shadow.mapSize.set(2048, 2048);
+    // The sun only comes in through the atrium's glass roof and windows. Its shadow map covers the whole
+    // building, because anything outside the shadow map is treated as sunlit, and the corridor was lit
+    // that way even though its lights are off.
+    this.sun.target.position.set(-10, 0, 0);
+    this.sun.position.set(-10 - 12 * 2.4, 22 * 2.4, 18 * 2.4);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(quality === 'high' ? 2048 : 1024, quality === 'high' ? 2048 : 1024);
     const sc = this.sun.shadow.camera;
-    sc.left = -16; sc.right = 16; sc.top = 16; sc.bottom = -16; sc.near = 1; sc.far = 70;
+    sc.left = -46; sc.right = 46; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 150;
     this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.03;
     this.group.add(this.sun, this.sun.target);
+    // Soft daylight bounce that stays in the atrium (a global sky light also brightened the dark corridor).
+    this.atriumFill = new THREE.PointLight(0xffe9cc, 5, 22, 1);
+    this.atriumFill.position.set(-38, 6, 0);
+    this.group.add(this.atriumFill);
 
     // Dust in the sunbeams.
     const n = quality === 'high' ? 900 : 300, pos = new Float32Array(n * 3), r = rng(5);
@@ -84,6 +97,7 @@ export class LevelView {
       cm.map!.repeat.set(w / 1.2, d / 1.2); cm.map!.needsUpdate = true;
       const ceil = new THREE.Mesh(new THREE.PlaneGeometry(w, d), cm);
       ceil.rotation.x = Math.PI / 2; ceil.position.set(cx, H, cz);
+      ceil.castShadow = true; // the roof keeps the sun out of the rooms and the corridor
       this.group.add(ceil);
     }
     // ceiling fixtures and the room's light
@@ -132,11 +146,11 @@ export class LevelView {
         for (const z of [-6, 6]) chair(k(0, 0), P, r, -44.8, z, z < 0 ? 0 : Math.PI, cond, 'plastic');
         bin(k(0, 0), P, r, -46.5, -2.2); bin(k(0, 0), P, r, -30.6, 2.2);
         wallClock(k(0, 0), P, -39, 3.2, -9.82, 0); fireExtinguisher(k(0, 0), P, -28.3, 0.4, 5, -Math.PI / 2);
-        for (let i = 0; i < 5; i++) plant(k(0, 0), P, r, -47.3, 0, -9 + i * 4.5 + (i > 1 ? 0.5 : 0), 1.6);
+        for (let i = 0; i < 5; i++) plant(k(0, 0), P, r, -47.3, 0, -8.6 + i * 4.3, 1.6);
         break;
       case 'corridor':
         for (const x of [-20, -6, 10, 26]) fireExtinguisher(k(0, 0), P, x, 0.4, -1.32, 0);
-        for (const x of [-25, 0, 18]) bin(k(0, 0), P, r, x, 1.2, x === 0);
+        for (const x of [-25, 0, 18]) bin(k(0, 0), P, r, x, 1.05, x === 0);
         break;
       case 'security':
         chair(k(0, 0), P, r, -20.5, -4, 2.4, cond); bin(k(0, 0), P, r, -27.4, -10.9, true);
@@ -199,6 +213,19 @@ export class LevelView {
     return mesh;
   }
 
+  /** A wall-mounted door sign: a thin backing plate and a face that stays readable in the dark. */
+  private doorSign(text: string, x: number, z: number, ry: number) {
+    const map = doorSignTexture(text);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.225), new THREE.MeshStandardMaterial({
+      map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.22, roughness: 0.5,
+    }));
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.265, 0.015), new THREE.MeshStandardMaterial({ color: 0x0e2230, roughness: 0.6 }));
+    const g = new THREE.Group();
+    back.position.z = 0.0075; face.position.z = 0.0155;
+    g.add(back, face); g.rotation.y = ry; g.position.set(x, 1.75, z);
+    this.group.add(g);
+  }
+
   private decals(room: Room, r: () => number) {
     const cond = room.condition as Cond;
     // general wear
@@ -228,10 +255,12 @@ export class LevelView {
         this.decal('drag', -9, 0.3, 4, 0.7, 0.05, 0.005, 14);
         this.decal('footprints', -4, -0.2, 3, 0.8, 0, 0.006, 15);
         this.decal('footprints', 1, 0.3, 3, 0.8, 0.1, 0.006, 16);
-        for (const [x, t] of [[-23, 'SECURITY'], [-11, 'WET LAB A'], [3, 'HOLDING'], [15, 'SERVERS'], [24, 'DIRECTOR']] as const)
-          this.decal('sign', x, 2.6, 1.2, 1.2, 0, -1.33, 20, t, { ry: 0 });
-        for (const [x, t] of [[-23, 'LOCKERS'], [-13, 'COLD STORE'], [-3, 'BREAK ROOM'], [8, 'ELECTRICAL'], [21, 'DECON']] as const)
-          this.decal('sign', x, 2.6, 1.2, 1.2, 0, 1.33, 21, t, { ry: Math.PI });
+        // Door signs sit on the wall beside each doorway at eye height. (The doorways run the full
+        // wall height, so a sign above one used to hang in mid-air in the opening.)
+        for (const [x, w, t] of [[-23, 1.6, 'SECURITY'], [-11, 1.8, 'WET LAB A'], [3, 1.8, 'HOLDING'], [15, 1.6, 'SERVERS'], [24, 1.6, 'DIRECTOR']] as const)
+          this.doorSign(t, x + w / 2 + 0.65, -1.34, 0);
+        for (const [x, w, t] of [[-23, 1.6, 'LOCKERS'], [-13, 1.6, 'COLD STORAGE'], [-3, 2.4, 'BREAK ROOM'], [8, 1.8, 'ELECTRICAL'], [21, 1.8, 'DECON']] as const)
+          this.doorSign(t, x - w / 2 - 0.65, 1.34, Math.PI);
         this.decal('poster', -18.5, 1.6, 1, 1.3, 0, -1.33, 30, 'SAFETY|FIRST|DAY 212', { ry: 0 });
         this.decal('poster', 12, 1.6, 1, 1.3, 0, 1.33, 31, 'WASH|YOUR|HANDS', { ry: Math.PI });
         break;
@@ -380,7 +409,7 @@ export class LevelView {
     const P = this.P, kit = new MergedMeshBuilder(), r = rng(3);
     const ground = kit.root(-28, -0.02, 14);
     ground.box(P.soil, 60, 0.02, 6, 0, 0, 0);
-    for (let i = 0; i < 40; i++) plant(kit.root(0, 0), P, r, -50 + r() * 54, 0, 12.4 + r() * 3.2, 2 + r() * 3);
+    for (let i = 0; i < 40; i++) plant(kit.root(0, 0), P, r, -50 + r() * 54, 0, 13 + r() * 2.8, 2 + r() * 3);
     kit.root(-28, 0, 17).box(P.offWhite, 64, 6, 0.3, 0, 0, 0);
     this.group.add(kit.build(false));
     const sky = new THREE.Mesh(new THREE.PlaneGeometry(80, 30), new THREE.MeshBasicMaterial({ color: 0xbfe0ff, fog: false }));
@@ -441,26 +470,31 @@ export class LevelView {
   // ------------------------------------------------------------------------------------------ pickups
   private buildPickups() {
     const P = this.P;
-    const make = (id: string, build: (f: Frame) => void, y: number) => {
+    // `rest` is where the item sits when it isn't at the interact point itself (an item on a counter
+    // is picked up from in front of the counter). The placement audit checks the item rests there.
+    const make = (id: string, build: (f: Frame) => void, y: number, rest?: { x: number; z: number; ry?: number }) => {
       const it = INTERACTABLES.find((x) => x.id === id);
       if (!it) return;
-      const kit = new MergedMeshBuilder(); build(kit.root(0, 0, 0)); const g = kit.build(false);
-      g.position.set(it.pos.x, y, it.pos.z);
+      const px = rest?.x ?? it.pos.x, pz = rest?.z ?? it.pos.z;
+      const kit = new MergedMeshBuilder();
+      beginItem(`pickup:${id}`); build(kit.root(px, y, pz, rest?.ry ?? 0)); endItem();
+      recordPickupSpot(`pickup:${id}`, { x: px, z: pz }, it.pos);
+      const g = kit.build(false);
       // a soft glint so pickups read in the dark
       const glow = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff4c0, transparent: true, opacity: 0.7 }));
-      glow.position.y = 0.12; glow.name = 'glint'; g.add(glow);
+      glow.position.set(px, y + 0.12, pz); glow.name = 'glint'; g.add(glow);
       this.group.add(g); this.pickups.set(id, g);
     };
-    make('frontdesk', (f) => f.box(P.white, 0.09, 0.005, 0.06, 0, 0, 0).box(P.plasticYellow, 0.07, 0.002, 0.07, 0.05, 0.005, 0.02).sub(-0.2, 0, 0).cyl(P.mugRed, 0.042, 0.038, 0.1, 0, 0, 0, 12), 1.12);
+    make('frontdesk', (f) => f.box(P.white, 0.09, 0.005, 0.06, 0, 0, 0).box(P.plasticYellow, 0.07, 0.002, 0.07, 0.05, 0.005, 0.02).sub(-0.2, 0, 0).cyl(P.mugRed, 0.042, 0.038, 0.1, 0, 0, 0, 12), 1.14, { x: -37.75, z: -5.35 }); // on the front counter, picked up from in front of it
     make('lanyard', (f) => f.box(P.plasticBlue, 0.5, 0.004, 0.02, 0, 0, 0, 0.6).box(P.white, 0.06, 0.004, 0.09, 0.22, 0.004, 0.14).box(P.blood, 0.12, 0.002, 0.03, -0.1, 0.005, -0.05), 0.005);
     make('keycard', (f) => f.box(P.white, 0.09, 0.005, 0.055, 0, 0, 0, 0.3), 0.81);
-    make('tranq', (f) => f.box(P.darkMetal, 0.9, 0.06, 0.05, 0, 0, 0).box(P.woodDark, 0.3, 0.12, 0.05, 0.4, -0.04, 0).cyl(P.black, 0.03, 0.03, 0.2, -0.1, 0.06, 0, 8, 0, Math.PI / 2), 1.2);
+    make('tranq', (f) => f.box(P.darkMetal, 0.9, 0.06, 0.05, 0, 0.04, 0).box(P.woodDark, 0.3, 0.12, 0.05, 0.4, 0, 0).cyl(P.black, 0.03, 0.03, 0.2, -0.1, 0.1, 0, 8, 0, Math.PI / 2), 1.15, { x: -19.0, z: -8, ry: Math.PI / 2 }); // on the armory's pull-out shelf
     make('smg', (f) => f.box(P.black, 0.45, 0.1, 0.06, 0, 0.02, 0, 0.7).box(P.black, 0.05, 0.2, 0.04, 0.05, -0.02, 0.06, 0.7), 0.04);
-    make('flame', (f) => f.cyl(P.fireRed, 0.08, 0.08, 0.5, 0, 0, 0, 12).box(P.darkMetal, 0.7, 0.07, 0.07, 0, 0.3, 0.12), 0.05);
+    make('flame', (f) => f.cyl(P.fireRed, 0.08, 0.08, 0.5, 0, 0, 0, 12).box(P.darkMetal, 0.7, 0.07, 0.07, 0, 0.3, 0.12), 0); // stands on the floor
     make('vial', (f) => f.cyl(P.glass, 0.015, 0.015, 0.08, 0, 0, 0, 8).cyl(P.liquidGreen, 0.013, 0.013, 0.05, 0, 0.002, 0, 8), 0.96);
     make('tag', (f) => f.box(P.plasticYellow, 0.08, 0.004, 0.06, 0, 0, 0, 0.4), 0.01);
     make('polaroid', (f) => f.box(P.white, 0.09, 0.003, 0.11, 0, 0, 0, -0.3).box(P.darkMetal, 0.075, 0.002, 0.075, 0, 0.002, -0.01, -0.3), 0.79);
-    make('clipboard', (f) => f.box(P.woodLight, 0.23, 0.01, 0.32, 0, 0, 0, 0.5).box(P.paper, 0.21, 0.004, 0.28, 0, 0.01, 0.01, 0.5).box(P.steel, 0.08, 0.02, 0.03, 0, 0.012, -0.13, 0.5), 0.76);
+    make('clipboard', (f) => f.box(P.woodLight, 0.23, 0.01, 0.32, 0, 0, 0, 0.5).box(P.paper, 0.21, 0.004, 0.28, 0, 0.01, 0.01, 0.5).box(P.steel, 0.08, 0.02, 0.03, 0, 0.012, -0.13, 0.5), 0.95);
     make('dictaphone', (f) => f.box(P.black, 0.05, 0.02, 0.12, 0, 0, 0, 1).box(P.ledRed as THREE.Material, 0.01, 0.005, 0.01, 0.0, 0.02, -0.04, 1), 1.01);
   }
 
@@ -468,10 +502,11 @@ export class LevelView {
   update(s: SimState, eye: THREE.Vector3, dt: number, stage: Stage, time: number) {
     // pickups
     for (const [id, obj] of this.pickups) {
-      const taken = id === 'frontdesk' ? s.objectives.checkin : s.taken.includes(id);
-      obj.visible = !taken;
+      // The check-in items stay on the counter until check-in completes; everything else follows
+      // the same story gates as its prompt, so nothing shows before the story puts it there.
+      obj.visible = id === 'frontdesk' ? !s.objectives.checkin : interactableAvailable(s, id);
       const glint = obj.getObjectByName('glint');
-      if (glint) glint.scale.setScalar(0.7 + 0.3 * Math.sin(time * 3 + obj.position.x));
+      if (glint) glint.scale.setScalar(0.7 + 0.3 * Math.sin(time * 3 + glint.position.x));
     }
     // lights: power, condition, stage, distance culling (intensity only: the light count never changes)
     for (const L of this.lights) {

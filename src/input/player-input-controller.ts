@@ -51,6 +51,7 @@ export class Input {
       const k = Input.BASE_SENS * this.sensitivity;
       this.yaw -= e.movementX * k;
       this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - e.movementY * k * (this.invertY ? -1 : 1)));
+      this.clampLook();
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('mousedown', (e) => {
@@ -109,6 +110,15 @@ export class Input {
     this.queue.push({ type: 'TRIGGER', playerId: this.playerId, down: false });
   }
   resetLook(yaw = -Math.PI / 2) { this.yaw = yaw; this.pitch = 0; }
+  /** While hiding, the view is held to the gap you peek through (centre yaw, half-width in radians). */
+  lookCone: { yaw: number; half: number; pitchMin: number; pitchMax: number } | null = null;
+  clampLook() {
+    const c = this.lookCone;
+    if (!c) return;
+    let d = this.yaw - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    this.yaw = c.yaw + Math.max(-c.half, Math.min(c.half, d));
+    this.pitch = Math.max(c.pitchMin, Math.min(c.pitchMax, this.pitch));
+  }
 
   /**
    * Start or resume play: fullscreen + Keyboard Lock (Chromium) so even Ctrl+W / Ctrl+T / Ctrl+N reach

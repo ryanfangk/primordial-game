@@ -39,13 +39,32 @@ export function getFocus(s: SimState, playerId: string): { id: string; label: st
     if (score > bestScore) { bestScore = score; best = { id, label }; }
   };
   for (const it of INTERACTABLES) {
-    if (s.taken.includes(it.id)) continue;
-    if (it.id === 'officeDoor' && doorOpen(s, 'office')) continue;
-    if (it.id === 'blastPanel' && doorOpen(s, 'blast')) continue;
+    if (!interactableAvailable(s, it.id)) continue;
     consider(it.id, it.pos, labelFor(s, it.id, it.label));
   }
   for (const h of HIDE_SPOTS) consider(h.id, h.exit, h.kind === 'locker' ? 'Hide in the locker' : 'Hide underneath', 1.4);
   return best;
+}
+
+/**
+ * Story gates. An interactable only exists while the story allows it, so a prompt can never name a
+ * person or a step that no longer applies (Nadia's check-in prompt after her death, her lanyard
+ * before it). Every interactable with a story condition is listed here, in one place, and the sim
+ * smoke test walks the story beat by beat and checks every prompt against it.
+ */
+export const STORY_GATES: Partial<Record<string, (s: SimState) => boolean>> = {
+  // Nadia checks you in only while she is at her desk, before her scene starts.
+  frontdesk: (s) => s.assistant.phase === 'desk',
+  // Her lanyard is left behind when K-6 drags her away; it is not there before.
+  lanyard: (s) => s.assistant.phase === 'dragged' || s.assistant.phase === 'done',
+  officeDoor: (s) => !doorOpen(s, 'office'),
+  blastPanel: (s) => !doorOpen(s, 'blast'),
+};
+
+export function interactableAvailable(s: SimState, id: string): boolean {
+  if (s.taken.includes(id)) return false;
+  const gate = STORY_GATES[id];
+  return !gate || gate(s);
 }
 
 export function labelFor(s: SimState, id: string, base: string): string {

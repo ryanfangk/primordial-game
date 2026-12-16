@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { CreatureMode, SimEvent, SimState, WeaponId } from '../../simulation/state/simulation-state-types.ts';
-import { roomAt, roomLit } from '../../simulation/index.ts';
+import { HIDE_SPOTS, roomAt, roomLit } from '../../simulation/index.ts';
 import { LevelView } from './stage1-level-builder.ts';
 import { createDinosaur, type DinoMode, type DinoRig } from '../entity/creature/dinosaur-rig.ts';
 import { createPhantom } from '../entity/phantom/phantom-mesh.ts';
@@ -191,7 +191,10 @@ export class GameRenderer {
     this.time += dt;
     const p = s.players[playerId];
     // ---- camera: eye height eases with stance; gentle vertical bob only, scaled by the setting.
-    const targetEye = p.hidden ? 0.9 : p.stance === 'crouch' ? 1.05 : 1.62;
+    // Under a desk you crouch below the desktop and look out through the kneehole; in a locker
+    // you stand and look out through the vents in the door.
+    const spot = p.hidden ? HIDE_SPOTS.find((h) => h.id === p.hidden) : null;
+    const targetEye = spot ? (spot.kind === 'locker' ? 1.5 : 0.45) : p.stance === 'crouch' ? 1.05 : 1.62;
     this.eye += (targetEye - this.eye) * Math.min(1, dt * 8);
     this.bob += dt * p.speed * 2.4;
     const bobY = Math.sin(this.bob * 2) * 0.03 * this.comfort.headBob * Math.min(1, p.speed / 3);
@@ -213,9 +216,10 @@ export class GameRenderer {
     const fog = this.scene.fog as THREE.FogExp2;
     const fogCol = atrium ? 0xd8c8a8 : lit ? (s.stage === 2 ? 0x1a0e0d : 0x161a1b) : 0x050607;
     fog.color.lerp(new THREE.Color(fogCol), Math.min(1, dt * 2));
-    fog.density += ((atrium ? 0.012 : lit ? 0.03 : 0.06) + s.stage * 0.01 - fog.density) * Math.min(1, dt * 2);
+    fog.density += ((atrium ? 0.006 : lit ? 0.03 : 0.06) + s.stage * 0.01 - fog.density) * Math.min(1, dt * 2);
     (this.scene.background as THREE.Color).copy(fog.color);
-    this.hemi.intensity = atrium ? 0.9 : lit ? 0.22 : 0.05;
+    // The sky light is global, so it stays low everywhere: the atrium gets its brightness from the sun and its own fill.
+    this.hemi.intensity = atrium ? 0.3 : lit ? 0.22 : 0.05;
     this.renderer.toneMappingExposure += ((atrium ? 0.95 : lit ? 1.1 : 1.2) - this.renderer.toneMappingExposure) * Math.min(1, dt * 1.5);
     this.level.update(s, this.camera.position, dt, s.stage, this.time);
     this.assistant.update(s.assistant, dt, this.time);

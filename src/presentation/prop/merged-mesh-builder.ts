@@ -1,6 +1,7 @@
 // A small "prop kit": many little meshes (cups, vials, books...) are collected per material and merged into
 // one mesh per material when a room is finished. A room of 400 parts becomes ~15 draw calls.
 import * as THREE from 'three';
+import { recordPart } from './prop-placement-audit.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // ---------------------------------------------------------------------------------------------- textures
@@ -311,6 +312,7 @@ export class MergedMeshBuilder {
     for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') geo.deleteAttribute(k);
     geo.applyMatrix4(new THREE.Matrix4().makeScale(sx, sy, sz));
     geo.applyMatrix4(m);
+    geo.computeBoundingBox(); if (geo.boundingBox) recordPart(geo.boundingBox.clone());
     let list = this.buckets.get(mat);
     if (!list) { list = []; this.buckets.set(mat, list); }
     list.push(geo);
@@ -332,4 +334,19 @@ export class MergedMeshBuilder {
     this.buckets.clear();
     return g;
   }
+}
+
+/** A door sign plate: white lettering on a dark blue plate with a thin border, sized 4:1. */
+export function doorSignTexture(text: string): THREE.Texture {
+  const key = `doorsign:${text}`;
+  const hit = decalCache.get(key);
+  if (hit) return hit;
+  const [c, x] = cv(512, 128);
+  x.fillStyle = '#1d4a63'; x.fillRect(0, 0, 512, 128);
+  x.strokeStyle = 'rgba(255,255,255,0.85)'; x.lineWidth = 5; x.strokeRect(9, 9, 494, 110);
+  x.fillStyle = '#ffffff'; x.font = 'bold 54px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(text, 256, 66, 470);
+  const t = tex(c, true, false);
+  decalCache.set(key, t);
+  return t;
 }

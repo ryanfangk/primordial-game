@@ -1,5 +1,6 @@
 // Entry: fixed-timestep headless sim + Three.js view + Web Audio. Single player ("p1").
 import './style.css';
+import { placementCounts, runPlacementAudit } from './presentation/prop/prop-placement-audit.ts';
 import * as THREE from 'three';
 
 // Show runtime errors on screen so a blank view is never silent.
@@ -13,7 +14,7 @@ addEventListener('unhandledrejection', (e) => showError(String((e.reason as Erro
 if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) {
   document.getElementById('touch-note')!.classList.remove('hidden');
 }
-import { createSim, step, ringContacts, roomAt, DIFFICULTY } from './simulation/index.ts';
+import { createSim, step, ringContacts, roomAt, DIFFICULTY, HIDE_SPOTS } from './simulation/index.ts';
 import type { Command, CutsceneId, Difficulty, SimEvent, SimState } from './simulation/state/simulation-state-types.ts';
 import { GameRenderer } from './presentation/scene/game-scene-renderer.ts';
 import { Input } from './input/player-input-controller.ts';
@@ -235,10 +236,23 @@ function loop(now: number) {
     $('complete-sub').textContent = `${DIFFICULTY[sim.difficulty].label} · ${Math.floor(sim.time / 60)}m ${Math.floor(sim.time % 60)}s · bonus ${Object.values(sim.bonus).filter(Boolean).length}/4`;
     setMode('complete');
   }
+  for (const e of events) if (e.type === 'hide' && e.playerId === PLAYER) {
+    const spot = HIDE_SPOTS.find((h) => h.id === e.spot);
+    if (e.on && spot) {
+      // face out of the hiding place, and keep the view to the gap you are peeking through
+      input.resetLook(spot.yaw);
+      input.lookCone = spot.kind === 'locker'
+        ? { yaw: spot.yaw, half: 0.5, pitchMin: -0.25, pitchMax: 0.15 }
+        : { yaw: spot.yaw, half: 0.85, pitchMin: -0.2, pitchMax: 0.3 };
+    } else input.lookCone = null;
+    audio.setHiding(e.on);
+  }
+  if (!p.hidden && input.lookCone) { input.lookCone = null; audio.setHiding(false); } // pulled out of hiding
   view.handleEvents(events, sim);
   hud.events(events);
   const contacts = ringContacts(sim, PLAYER);
-  audio.setThreat(Math.max(0, ...contacts.filter((c) => c.kind === 'real').map((c) => c.strength)));
+  // you always hear your own heart while hiding; it speeds up as K-6 comes closer
+  audio.setThreat(Math.max(p.hidden ? 0.3 : 0, ...contacts.filter((c) => c.kind === 'real').map((c) => c.strength)));
   audio.setListener(p.pos.x, 1.6, p.pos.z, input.yaw);
   if (running) audio.update(frameDt);
   debug.frames++;
@@ -256,6 +270,6 @@ function loop(now: number) {
 requestAnimationFrame(loop);
 
 // Debug and play-test hook: frame count, player and creature state.
-const g = { sim, step, debug, input, settings, player: () => sim.players[PLAYER], notebook };
+const g = { sim, step, debug, input, settings, player: () => sim.players[PLAYER], notebook, placementIssues: runPlacementAudit, placementCounts };
 (window as unknown as { __paleo: unknown }).__paleo = g;
 if (input.testMode) begin();

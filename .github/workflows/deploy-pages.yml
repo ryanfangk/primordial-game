@@ -25,6 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run sim:smoke
+      - run: npm run placement-audit
       - run: npm run build
       # Play the built game in headless Chromium (software WebGL) before anything goes live.
       - run: npx playwright install --with-deps chromium

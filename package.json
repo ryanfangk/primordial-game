@@ -1,7 +1,7 @@
 {
   "name": "primordial-game",
   "version": "0.1.0",
-  "description": "Project Paleo-X — early foundation slice (story bible, headless sim, procedural assets, mechanics testbed)",
+  "description": "Project Paleo-X \u2014 early foundation slice (story bible, headless sim, procedural assets, mechanics testbed)",
   "directories": {
     "doc": "docs"
   },
@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "sim:smoke": "node scripts/sim-smoke.ts",
-    "play-test": "node scripts/play-test.ts"
+    "play-test": "node scripts/play-test.ts",
+    "placement-audit": "node scripts/placement-audit.ts"
   },
   "repository": {
     "type": "git",

@@ -163,6 +163,9 @@ export class AudioEngine {
   private heartGain = 0; private heartTimer = 0;
   /** 0..1 how close and aware the creature is; drives a heartbeat. */
   setThreat(v: number) { this.heartGain = v; }
+  private hiding = false; private breathTimer = 0;
+  /** While hiding: slow, held breaths that get shallower and quicker as the heartbeat rises. */
+  setHiding(on: boolean) { this.hiding = on; this.breathTimer = 1.2; }
   sting() { [196, 233, 277].forEach((f, i) => this.tone(this.music, f, 2.4, 0.08, 'sawtooth', i * 0.05)); }
   /** A human scream: two rising, cracking voiced sweeps. */
   scream(x: number, z: number) {
@@ -253,6 +256,14 @@ export class AudioEngine {
       if (this.heartTimer <= 0) {
         this.heartTimer = 1.1 - this.heartGain * 0.55;
         this.tone(this.sfx, 52, 0.14, 0.5 * this.heartGain, 'sine', 0, 40); this.tone(this.sfx, 48, 0.12, 0.35 * this.heartGain, 'sine', 0.2, 38);
+      }
+    }
+    if (this.hiding) {
+      this.breathTimer -= dt;
+      if (this.breathTimer <= 0) {
+        this.breathTimer = 3.4 - this.heartGain * 1.6;
+        this.noise(this.sfx, 0.9, 650, 0.6, 0.07 + this.heartGain * 0.05, 'bandpass'); // in
+        this.noise(this.sfx, 1.1, 480, 0.6, 0.05 + this.heartGain * 0.04, 'bandpass', 1.1); // out
       }
     }
     if (this.stage === 0) return;

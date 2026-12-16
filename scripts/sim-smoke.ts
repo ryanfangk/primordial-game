@@ -1,6 +1,6 @@
 // Headless check: runs the sim with no browser, scripts a full solve, and verifies the core rules.
 import {
-  createSim, step, getFocus, breakerSequenceText, FREQUENCIES, INTERACTABLES, HIDE_SPOTS, PLAYER_START, insidePlayable,
+  createSim, step, getFocus, interactableAvailable, labelFor, STORY_GATES, breakerSequenceText, FREQUENCIES, INTERACTABLES, HIDE_SPOTS, PLAYER_START, insidePlayable,
   type Command, type SimEvent, type SimState,
 } from '../src/simulation/index.ts';
 
@@ -32,16 +32,38 @@ const use = (s: SimState, id: string) => {
 };
 const calm = (s: SimState) => { for (const c of s.creatures) { c.mode = 'sedated'; c.modeTime = 1e6; } };
 
+/**
+ * Story beats vs prompts: every interactable that is offered at a beat must still make sense then.
+ * No prompt may name a step that is finished or a person who is gone, and story items must not
+ * appear before the story puts them there.
+ */
+function checkPrompts(s: SimState, beat: string) {
+  const nadiaGone = ['attacked', 'dragged', 'done'].includes(s.assistant.phase);
+  for (const it of INTERACTABLES) {
+    if (!interactableAvailable(s, it.id)) continue;
+    const label = labelFor(s, it.id, it.label);
+    const bad = (why: string) => fail(`at "${beat}" the prompt "${label}" (${it.id}) is offered but ${why}`);
+    if (s.taken.includes(it.id)) bad('it was already taken');
+    if (/check in/i.test(label) && (s.objectives.checkin || s.assistant.phase !== 'desk')) bad('check-in has already started');
+    if (/nadia/i.test(label) && nadiaGone && /talk|ask|speak/i.test(label)) bad('Nadia is dead');
+    if (it.id === 'lanyard' && !nadiaGone) bad('Nadia has not been attacked yet');
+  }
+}
+for (const id of Object.keys(STORY_GATES)) if (!INTERACTABLES.some((i) => i.id === id)) fail(`story gate for unknown interactable ${id}`);
+
 function solve(seed: number): SimState {
   const s = createSim(seed);
   calm(s);
   tick(s, 30, [{ type: 'MOVE', playerId: 'p1', forward: 1, strafe: 0, sprint: false, crouch: false }]);
   tick(s, 1, [{ type: 'MOVE', playerId: 'p1', forward: 0, strafe: 0, sprint: false, crouch: false }]);
+  checkPrompts(s, 'arrival');
   use(s, 'frontdesk');
+  checkPrompts(s, 'talking to Nadia');
   // Nadia's scene: she walks into the corridor, K-6 kills her, and only then does check-in complete.
   tick(s, 60 * 60, []);
   if (s.assistant.phase !== 'done' || !s.assistant.killPos) fail(`Nadia's scene did not finish (${s.assistant.phase})`);
   if (!s.objectives.checkin) fail('check-in did not complete after the scene');
+  checkPrompts(s, 'after Nadia dies');
   if (s.creatures[0].mode === 'scripted') fail('K-6 stayed scripted after the scene');
   calm(s);
   use(s, 'tranq'); use(s, 'lanyard'); use(s, 'keycard'); use(s, 'smg'); use(s, 'clipboard');
@@ -49,10 +71,12 @@ function solve(seed: number): SimState {
   if (!wrong.some((e) => e.type === 'puzzle_fail')) fail('wrong breaker accepted');
   for (const b of s.breakerOrder) use(s, `breaker${b}`);
   if (!s.power) fail('power not restored');
+  checkPrompts(s, 'power restored');
   use(s, 'officeDoor'); use(s, 'polaroid');
   while (s.freqIndex !== s.freqTarget) use(s, 'tuner');
   use(s, 'flame'); use(s, 'blastPanel');
   if (!s.doorsOpen.includes('blast')) fail('blast door stayed shut');
+  checkPrompts(s, 'blast door open');
   const p = s.players.p1; p.pos = { x: 29, z: 0 }; p.yaw = -Math.PI / 2;
   tick(s, 120, [{ type: 'MOVE', playerId: 'p1', forward: 1, strafe: 0, sprint: false, crouch: false }]);
   if (!s.complete) fail('exit not reached');

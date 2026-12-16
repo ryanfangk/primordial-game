@@ -1,6 +1,6 @@
 // DOM overlay: objective + marker, creature ring, composure, stamina, weapon, prompts, hints, toasts.
 import type { SimEvent, SimState } from '../../simulation/state/simulation-state-types.ts';
-import { getFocus, ringContacts, WEAPONS, INTERACTABLES, OBJECTIVES, roomAt, roomLit } from '../../simulation/index.ts';
+import { getFocus, ringContacts, WEAPONS, INTERACTABLES, HIDE_SPOTS, OBJECTIVES, roomAt, roomLit } from '../../simulation/index.ts';
 import type { Settings } from '../../ui/settings/settings-menu.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -65,10 +65,12 @@ export class Hud {
     const focus = getFocus(s, playerId);
     const w = WEAPONS[p.weapon], a = p.ammo[p.weapon], armed = p.weapons.includes(p.weapon);
     const key = [obj?.id, focus?.label, Math.round(p.composure), Math.round(p.stamina), p.exhausted, p.weapon, armed, a.mag, a.reserve, p.reloadTime > 0, p.lures, p.flashlight, p.hidden, p.weapons.length].join('|');
-    $('hidden-veil').classList.toggle('on', !!p.hidden);
+    const veil = $('hidden-veil');
+    veil.classList.toggle('on', !!p.hidden);
+    veil.classList.toggle('locker', !!p.hidden && HIDE_SPOTS.find((h) => h.id === p.hidden)?.kind === 'locker');
     if (key === this.last) return;
     this.last = key;
-    $('objective').textContent = obj ? obj.text : 'Stage complete';
+    $('objective').textContent = obj ? objectiveLine(s, obj.id, obj.text) : 'Stage complete';
     $('prompt').textContent = focus && this.help.prompts ? `[E] ${focus.label}` : '';
     $('prompt').style.opacity = focus && this.help.prompts ? '1' : '0';
     ($('composure-fill') as HTMLElement).style.width = `${p.composure}%`;
@@ -102,7 +104,9 @@ export class Hud {
       const col = k.kind === 'real' ? (alert ? '255,80,60' : '255,200,90') : '170,220,255';
       const spread = 0.22 + (1 - k.strength) * 0.25;
       const a0 = ang - Math.PI / 2 - spread, a1 = ang - Math.PI / 2 + spread;
-      c.strokeStyle = `rgba(${col},${0.25 + k.strength * 0.7})`;
+      // a dark halo keeps the arc readable against bright walls and dark rooms alike
+      c.shadowColor = 'rgba(0,0,0,0.85)'; c.shadowBlur = 6;
+      c.strokeStyle = `rgba(${col},${0.5 + k.strength * 0.5})`;
       c.lineWidth = 4 + k.strength * 8; c.lineCap = 'round';
       c.beginPath(); c.arc(0, 0, R, a0, a1); c.stroke();
     }
@@ -133,5 +137,16 @@ export class Hud {
     setTimeout(() => el.classList.add('fade'), 3200);
     setTimeout(() => el.remove(), 4000);
     while (this.toasts.children.length > 4) this.toasts.lastChild!.remove();
+  }
+}
+
+/** The check-in objective follows the story: once Nadia has your name it says what you're waiting for. */
+function objectiveLine(s: SimState, id: string, text: string): string {
+  if (id !== 'checkin') return text;
+  switch (s.assistant.phase) {
+    case 'desk': return text;
+    case 'talking': return 'Talk to Nadia at the front desk';
+    case 'walking': case 'waiting': return 'Wait in the atrium while Nadia fetches Dr. Rostova';
+    default: return 'Something has happened to Nadia in the corridor';
   }
 }

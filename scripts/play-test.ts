@@ -60,6 +60,8 @@ async function main() {
   (await page.locator('#overlay').isHidden()) ? ok('test start skips the title screen') : fail('title still showing in test mode');
   const s0 = await snap(page);
   await page.screenshot({ path: `${OUT}/02-atrium.png` });
+  const misplaced = await page.evaluate(() => (window as any).__paleo.placementIssues() as string[]);
+  misplaced.length === 0 ? ok('every small item rests on a surface, none float, sink or sit in a wall') : fail(`misplaced items:\n  ${misplaced.slice(0, 12).join('\n  ')}`);
   const unarmed = await page.evaluate(() => (window as any).__paleo.player().weapons.length);
   unarmed === 0 ? ok('player starts unarmed') : fail(`player starts with ${unarmed} weapon(s)`);
 
@@ -99,6 +101,9 @@ async function main() {
   const walking = await page.evaluate(() => { const n = (window as any).__paleo.sim.assistant; return { phase: n.phase, x: n.pos.x }; });
   walking.phase === 'walking' && walking.x > -36 ? ok(`Nadia walks away toward the corridor (x ${walking.x.toFixed(1)})`) : fail(`Nadia did not walk away (${walking.phase}, x ${walking.x.toFixed(1)})`);
   await page.screenshot({ path: `${OUT}/03b-nadia-leaves.png` });
+  await page.evaluate(() => { const g = (window as any).__paleo; const p = g.player(); p.pos.x = -33; p.pos.z = 0; g.input.yaw = -Math.PI / 2; g.input.pitch = -0.02; });
+  await waitGame(page, 0.3);
+  await page.screenshot({ path: `${OUT}/03a-dark-corridor.png` });
 
   // Julian watches from the corridor mouth: K-6 comes out of the dark for her light and kills her.
   await page.evaluate(() => { const g = (window as any).__paleo; const p = g.player(); p.pos.x = -31; p.pos.z = 0.6; g.input.yaw = -Math.PI / 2; g.input.pitch = -0.08; });
@@ -112,6 +117,14 @@ async function main() {
   await page.evaluate(() => { const g = (window as any).__paleo; const p = g.player(); p.pos.x = -26; p.pos.z = 0.4; g.input.yaw = -Math.PI / 2; g.input.pitch = -0.45; });
   await page.keyboard.press('KeyF'); await waitGame(page, 0.5);
   await page.screenshot({ path: `${OUT}/03d-blood-trail.png` });
+  // After Nadia's death nothing may still offer to talk to her or check in.
+  await page.evaluate(() => { const g = (window as any).__paleo; const p = g.player(); p.pos.x = -38; p.pos.z = -3.3; g.input.yaw = 0; g.input.pitch = -0.25; });
+  await waitGame(page, 0.3);
+  const deskPrompt = (await page.locator('#prompt').textContent()) ?? '';
+  /nadia|check in/i.test(deskPrompt) ? fail(`front desk still offers "${deskPrompt}" after Nadia died`) : ok('front desk no longer offers to talk to Nadia after her death');
+  await page.evaluate(() => { const g = (window as any).__paleo; const p = g.player(); p.pos.x = -16.5; p.pos.z = 0.4; g.input.yaw = -Math.PI / 2 + 0.6; g.input.pitch = 0.05; });
+  await waitGame(page, 0.3);
+  await page.screenshot({ path: `${OUT}/03e-door-signs.png` });
   await page.keyboard.press('KeyF');
 
   await useAt(-20, -8, -18.85, -8);
@@ -156,6 +169,12 @@ async function main() {
   const hid = await page.evaluate(() => (window as any).__paleo.player().hidden);
   hid ? ok(`E hides in a locker (${hid})`) : fail('could not hide in the locker');
   await page.screenshot({ path: `${OUT}/07-hidden.png` });
+  await page.keyboard.press('KeyE'); await waitGame(page, 0.3);
+  await useAt(24, -7.8, 24, -9.1);
+  const hidDesk = await page.evaluate(() => (window as any).__paleo.player().hidden);
+  hidDesk ? ok(`E hides under the office desk (${hidDesk})`) : fail('could not hide under the office desk');
+  await waitGame(page, 0.4);
+  await page.screenshot({ path: `${OUT}/07b-hidden-desk.png` });
   await page.keyboard.press('KeyE'); await waitGame(page, 0.3);
 
   // A look at the ravaged wet lab with the torch on.
