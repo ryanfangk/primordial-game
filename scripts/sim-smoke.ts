@@ -1,50 +1,138 @@
-// Headless check: runs the sim with no browser, scripts a full solve, and verifies determinism.
-import { createSim, step, breakerSequenceText, FREQUENCIES, type Command, type SimState } from '../src/sim/index.ts';
+// Headless check: runs the sim with no browser, scripts a full solve, and verifies the core rules.
+import {
+  createSim, step, getFocus, breakerSequenceText, FREQUENCIES, INTERACTABLES, HIDE_SPOTS, PLAYER_START, insidePlayable,
+  type Command, type SimEvent, type SimState,
+} from '../src/sim/index.ts';
 
-function run(seed: number): { s: SimState; log: string[] } {
+const DT = 1 / 60;
+const fail = (m: string): never => { console.error('FAIL:', m); process.exit(1); };
+const tick = (s: SimState, n: number, cmds: Command[] = []) => {
+  const out: SimEvent[] = [];
+  for (let i = 0; i < n; i++) out.push(...step(s, i === 0 ? cmds : [], DT));
+  return out;
+};
+/** Stand 1 m in front of a point and face it. */
+function faceAt(s: SimState, x: number, z: number, id?: string) {
+  const p = s.players.p1;
+  const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7], [0, 0.8], [0, -0.8], [0.8, 0], [-0.8, 0]];
+  for (const [dx, dz] of dirs) {
+    const pos = { x: x + dx * 1.1, z: z + dz * 1.1 };
+    if (!insidePlayable(pos)) continue;
+    p.pos = pos; p.yaw = Math.atan2(-(x - pos.x), -(z - pos.z));
+    tick(s, 1);
+    if (Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) < 0.05 && (!id || getFocus(s, 'p1')?.id === id)) return;
+  }
+}
+const use = (s: SimState, id: string) => {
+  const it = INTERACTABLES.find((i) => i.id === id)!;
+  faceAt(s, it.pos.x, it.pos.z, id);
+  const f = getFocus(s, 'p1');
+  if (f?.id !== id) fail(`could not focus ${id} (got ${f?.id})`);
+  return tick(s, 1, [{ type: 'INTERACT', playerId: 'p1' }]);
+};
+const calm = (s: SimState) => { for (const c of s.creatures) { c.mode = 'sedated'; c.modeTime = 1e6; } };
+
+function solve(seed: number): SimState {
   const s = createSim(seed);
-  const log: string[] = [];
-  const dt = 1 / 60;
-  const tickN = (n: number, cmds: Command[] = []) => {
-    for (let i = 0; i < n; i++) for (const e of step(s, i === 0 ? cmds : [], dt)) if (e.type === 'message' || e.type === 'task_complete' || e.type === 'stage_change') log.push(JSON.stringify(e));
-  };
-  tickN(60, [{ type: 'MOVE', playerId: 'p1', forward: 1, strafe: 0, sprint: false, crouch: false }]);
-  tickN(1, [{ type: 'COMPLETE_TASK', playerId: 'p1', taskId: 'keycard' }]);
-  s.players.p1.hasKeycard = true;
-  for (const b of s.breakerOrder) tickN(1, [{ type: 'SOLVE_PUZZLE', playerId: 'p1', puzzleId: 'breakers', input: b }]);
-  tickN(1, [{ type: 'SOLVE_PUZZLE', playerId: 'p1', puzzleId: 'frequency', input: s.freqTarget }]);
-  tickN(1, [{ type: 'USE_TOOL', playerId: 'p1', tool: 'dart' }]);
-  tickN(600);
-  return { s, log };
+  calm(s);
+  tick(s, 30, [{ type: 'MOVE', playerId: 'p1', forward: 1, strafe: 0, sprint: false, crouch: false }]);
+  tick(s, 1, [{ type: 'MOVE', playerId: 'p1', forward: 0, strafe: 0, sprint: false, crouch: false }]);
+  use(s, 'keycard'); use(s, 'smg'); use(s, 'clipboard');
+  const wrong = use(s, `breaker${s.breakerOrder[1]}`);
+  if (!wrong.some((e) => e.type === 'puzzle_fail')) fail('wrong breaker accepted');
+  for (const b of s.breakerOrder) use(s, `breaker${b}`);
+  if (!s.power) fail('power not restored');
+  use(s, 'officeDoor'); use(s, 'polaroid');
+  while (s.freqIndex !== s.freqTarget) use(s, 'tuner');
+  use(s, 'blastPanel');
+  if (!s.doorsOpen.includes('blast')) fail('blast door stayed shut');
+  const p = s.players.p1; p.pos = { x: 29, z: 0 }; p.yaw = -Math.PI / 2;
+  tick(s, 120, [{ type: 'MOVE', playerId: 'p1', forward: 1, strafe: 0, sprint: false, crouch: false }]);
+  if (!s.complete) fail('exit not reached');
+  return s;
 }
 
-const a = run(7), b = run(7);
-console.log('breaker order:', breakerSequenceText(a.s), '| target freq:', FREQUENCIES[a.s.freqTarget]);
-for (const l of a.log) console.log(' ', l);
-const sa = JSON.stringify({ ...a.s }), sb = JSON.stringify({ ...b.s });
-if (sa !== sb) { console.error('NON-DETERMINISTIC'); process.exit(1); }
-if (!a.s.tasks.power || !a.s.tasks.frequency || a.s.stage !== 2) { console.error('progression failed'); process.exit(1); }
-console.log('OK: deterministic, power+frequency solved, stage =', a.s.stage, 'creature mode =', a.s.creatures.map((c) => c.mode).join(','));
+const a = solve(7), b = solve(7);
+if (JSON.stringify(a) !== JSON.stringify(b)) fail('non-deterministic');
+console.log('OK: full solve, deterministic. breakers', breakerSequenceText(a), '| freq', FREQUENCIES[a.freqTarget], '| stage', a.stage,
+  '| objectives', Object.values(a.objectives).every(Boolean));
 
-// Jump: rises, then lands back on the floor.
+// Random spawn is far from the start for many seeds.
+for (let seed = 1; seed < 40; seed++) {
+  const s = createSim(seed);
+  const c = s.creatures[0];
+  if (Math.hypot(c.pos.x - PLAYER_START.x, c.pos.z - PLAYER_START.z) < 24) fail(`spawn too close for seed ${seed}`);
+}
+console.log('OK: K-6 spawns at least 24 m away');
+
+// Jump.
 {
-  const s = createSim(3);
-  step(s, [{ type: 'JUMP', playerId: 'p1' }], 1 / 60);
+  const s = createSim(3); calm(s);
+  tick(s, 1, [{ type: 'JUMP', playerId: 'p1' }]);
   let peak = 0;
-  for (let i = 0; i < 90; i++) { step(s, [], 1 / 60); peak = Math.max(peak, s.players.p1.height); }
-  if (peak < 0.5 || s.players.p1.height !== 0) { console.error('jump failed, peak', peak); process.exit(1); }
-  console.log('OK: jump peak', peak.toFixed(2), 'm, landed');
+  for (let i = 0; i < 90; i++) { tick(s, 1); peak = Math.max(peak, s.players.p1.height); }
+  if (peak < 0.5 || s.players.p1.height !== 0) fail('jump');
+  console.log('OK: jump peak', peak.toFixed(2));
 }
 
-// Knockback next to a wall must never push the player out of the bay.
+// Stamina: sprinting runs out, then recovers.
+{
+  const s = createSim(3); calm(s);
+  const p = s.players.p1; p.pos = { x: -27, z: 0 }; p.yaw = -Math.PI / 2;
+  tick(s, 360, [{ type: 'MOVE', playerId: 'p1', forward: 1, strafe: 0, sprint: true, crouch: false }]);
+  if (!p.exhausted && p.stamina > 5) fail(`stamina did not drain (${p.stamina})`);
+  tick(s, 1, [{ type: 'MOVE', playerId: 'p1', forward: 0, strafe: 0, sprint: false, crouch: false }]);
+  tick(s, 300);
+  if (p.exhausted || p.stamina < 50) fail('stamina did not recover');
+  console.log('OK: stamina drains when sprinting and recovers');
+}
+
+// Knockback next to walls never leaves the building.
 {
   const s = createSim(5);
-  const p = s.players.p1;
-  for (const [px, pz, cx, cz] of [[9.6, 0, 8.7, 0], [-9.6, 5, -8.7, 5], [0, 9.6, 0, 8.7], [9.6, 9.6, 8.8, 8.8]]) {
-    p.pos = { x: px, z: pz }; p.composure = 100;
-    const c = s.creatures[0]; c.pos = { x: cx, z: cz }; c.mode = 'stalk';
-    for (let i = 0; i < 30; i++) step(s, [], 1 / 60);
-    if (Math.abs(p.pos.x) >= 10 || Math.abs(p.pos.z) >= 10) { console.error('pushed out of bounds at', px, pz, '->', p.pos); process.exit(1); }
+  const p = s.players.p1, c = s.creatures[0];
+  for (const [px, pz, cx, cz] of [[-27.4, 0, -26.5, 0], [0, -11.1, 0, -10.2], [10, 1.15, 10, 0.2], [-39.5, 5.5, -38.6, 4.6]]) {
+    p.pos = { x: px, z: pz }; p.composure = 100; p.hidden = null;
+    c.pos = { x: cx, z: cz }; c.mode = 'stalk'; c.modeTime = 0;
+    tick(s, 30);
+    if (!insidePlayable(p.pos)) fail(`pushed out at ${px},${pz}`);
   }
-  console.log('OK: knockback keeps the player inside the walls');
+  console.log('OK: knockback keeps the player inside');
 }
+
+// SMG makes K-6 run; flame makes K-6 bolt; tranq sedates. Never killed.
+for (const w of ['smg', 'flame', 'tranq'] as const) {
+  const s = createSim(9);
+  const p = s.players.p1, c = s.creatures[0];
+  if (!p.weapons.includes(w)) p.weapons.push(w);
+  p.weapon = w; p.pos = { x: -20, z: 0 }; p.yaw = -Math.PI / 2;
+  c.pos = { x: -16, z: 0 }; c.mode = 'wander'; c.heading = Math.PI / 2;
+  const seen = new Set<string>();
+  tick(s, 1, [{ type: 'TRIGGER', playerId: 'p1', down: true }]);
+  for (let i = 0; i < 240; i++) { tick(s, 1); seen.add(c.mode); c.pos.x = Math.max(c.pos.x, -16); }
+  tick(s, 1, [{ type: 'TRIGGER', playerId: 'p1', down: false }]);
+  const want = w === 'tranq' ? 'sedated' : 'flee';
+  if (!seen.has(want)) fail(`${w} did not cause ${want} (saw ${[...seen].join(',')})`);
+  if (s.creatures.length !== 1) fail('creature removed');
+  console.log(`OK: ${w} -> ${want}`);
+}
+
+// Hiding: unseen hide is safe; flashlight while hidden gets you found.
+{
+  const s = createSim(11);
+  const p = s.players.p1, c = s.creatures[0];
+  const spot = HIDE_SPOTS.find((h) => h.id === 'table')!;
+  c.pos = { x: 25, z: 6 }; c.mode = 'wander';
+  p.pos = { ...spot.exit }; p.yaw = Math.atan2(-(spot.pos.x - p.pos.x), -(spot.pos.z - p.pos.z));
+  tick(s, 1, [{ type: 'INTERACT', playerId: 'p1' }]);
+  if (p.hidden !== 'table') fail('could not hide');
+  c.pos = { x: -3, z: 0 }; c.mode = 'investigate'; c.target = { x: -5, z: 3 };
+  let found = false;
+  for (let i = 0; i < 300; i++) if (tick(s, 1).some((e) => e.type === 'found')) found = true;
+  if (found) fail('found while hidden with the light off');
+  tick(s, 1, [{ type: 'USE_TOOL', playerId: 'p1', tool: 'flashlight', active: true }]);
+  for (let i = 0; i < 900 && !found; i++) if (tick(s, 1).some((e) => e.type === 'found')) found = true;
+  if (!found) fail('flashlight while hidden did not give you away');
+  console.log('OK: hiding works; a lit flashlight gets you found');
+}
+console.log('ALL OK');
