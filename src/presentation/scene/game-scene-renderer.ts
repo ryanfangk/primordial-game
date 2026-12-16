@@ -10,6 +10,7 @@ import type { CreatureMode, SimEvent, SimState, WeaponId } from '../../simulatio
 import { HIDE_SPOTS, roomAt, roomLit } from '../../simulation/index.ts';
 import { LevelView } from './stage1-level-builder.ts';
 import { createDinosaur, type DinoMode, type DinoRig } from '../entity/creature/dinosaur-rig.ts';
+import { K6ModelCreature, loadK6Model } from '../entity/creature/k6-model-creature.ts';
 import { createPhantom } from '../entity/phantom/phantom-mesh.ts';
 import { AssistantNpcFigure } from '../entity/npc/assistant-npc-figure.ts';
 import { AmbientLifeEffects, type AmbientSoundCue } from '../ambient/ambient-life-effects.ts';
@@ -78,6 +79,7 @@ export class GameRenderer {
   takeAmbientSoundCues(): AmbientSoundCue[] { return this.ambient.takeSoundCues(); }
 
   constructor(host: HTMLElement, quality: 'high' | 'low' = 'high') {
+    void loadK6Model().catch(() => undefined); // start the K-6 download while the level builds
     this.quality = quality;
     this.renderer = new THREE.WebGLRenderer({ antialias: quality === 'high', powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 1.5 : 1));
@@ -232,7 +234,7 @@ export class GameRenderer {
     const look = new THREE.Vector3(cam.x, 1.5, cam.z);
     for (const c of s.creatures) {
       let rig = this.dinos.get(c.id);
-      if (!rig) { rig = createDinosaur(s.seed + c.id.length); this.dinos.set(c.id, rig); this.scene.add(rig.group); }
+      if (!rig) { rig = new K6ModelCreature(createDinosaur(s.seed + c.id.length)); this.dinos.set(c.id, rig); this.scene.add(rig.group); }
       rig.group.position.set(c.pos.x, 0, c.pos.z);
       // smooth heading so turns don't snap
       let dh = c.heading - rig.group.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));

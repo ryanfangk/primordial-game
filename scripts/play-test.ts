@@ -64,6 +64,11 @@ async function main() {
   misplaced.length === 0 ? ok('every small item rests on a surface, none float, sink or sit in a wall') : fail(`misplaced items:\n  ${misplaced.slice(0, 12).join('\n  ')}`);
   const unarmed = await page.evaluate(() => (window as any).__paleo.player().weapons.length);
   unarmed === 0 ? ok('player starts unarmed') : fail(`player starts with ${unarmed} weapon(s)`);
+  try {
+    await page.waitForFunction(() => (window as any).__k6ModelReady === true || !!(window as any).__k6ModelError, null, { timeout: 90000 });
+    const k6err = await page.evaluate(() => (window as any).__k6ModelError as string | undefined);
+    k6err ? fail(`K-6 Blender model failed to load: ${k6err}`) : ok('K-6 Blender model loads in the game');
+  } catch { fail('K-6 Blender model did not finish loading in 90 s'); }
 
   await page.keyboard.down('KeyW'); await waitGame(page, 1.2); await page.keyboard.up('KeyW');
   const s1 = await snap(page);

@@ -1,6 +1,7 @@
 // A standalone page for judging models in the game's own renderer before they go into a level.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -42,7 +43,7 @@ lightSel.value = params.get('light') ?? 'studio'; setLight(lightSel.value);
 lightSel.onchange = () => setLight(lightSel.value);
 
 let mixer: THREE.AnimationMixer | undefined; let action: THREE.AnimationAction | undefined;
-new GLTFLoader().load(`${import.meta.env.BASE_URL}assets/${asset}`, (g) => {
+new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(`${import.meta.env.BASE_URL}assets/${asset}`, (g) => {
   let tris = 0;
   g.scene.traverse((o) => {
     const m = o as THREE.Mesh;
