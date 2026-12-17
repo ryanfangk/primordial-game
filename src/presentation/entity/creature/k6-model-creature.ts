@@ -174,6 +174,8 @@ export function fixK6Mesh(mesh: THREE.Mesh): void {
       mat.color.setRGB(0.8, 0.55, 0.36); // warm the feathers: three's tone mapping greys them out
       mat.vertexColors = !!geo.getAttribute('color');
     }
+    // the baked skin is the pale hide under the feathers; tint it to the feather brown the Blender renders show
+    if (mat.name === 'K6BodyGame') mat.color.setRGB(0.62, 0.44, 0.3);
     if (mat.name === 'eye') { mat.emissive.setRGB(1, 0, 0); mat.emissiveIntensity = 1.6; mat.color.setRGB(0.4, 0, 0); }
     mat.needsUpdate = true;
   }
