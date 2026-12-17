@@ -170,10 +170,11 @@ export function fixK6Mesh(mesh: THREE.Mesh): void {
     const mat = m as THREE.MeshPhysicalMaterial;
     if (mat.alphaTest > 0 || mat.transparent) {
       mat.transparent = false; mat.alphaTest = 0.3; mat.side = THREE.DoubleSide;
-      if (mat.sheen !== undefined) { mat.sheen = 0.25; mat.sheenColor?.setRGB(0.35, 0.28, 0.2); }
+      if (mat.sheen !== undefined) mat.sheen = 0;
+      mat.color.setRGB(0.8, 0.55, 0.36); // warm the feathers: three's tone mapping greys them out
       mat.vertexColors = !!geo.getAttribute('color');
     }
-    if (mat.name === 'eye') { mat.emissive.setRGB(1, 0, 0); mat.emissiveIntensity = 4; mat.color.setRGB(0.5, 0, 0); }
+    if (mat.name === 'eye') { mat.emissive.setRGB(1, 0, 0); mat.emissiveIntensity = 1.6; mat.color.setRGB(0.4, 0, 0); }
     mat.needsUpdate = true;
   }
 }
