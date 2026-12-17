@@ -1,5 +1,6 @@
 // A standalone page for judging models in the game's own renderer before they go into a level.
 import * as THREE from 'three';
+import { fixK6Mesh } from '../presentation/entity/creature/k6-model-creature';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -50,10 +51,7 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(`${import.meta.env.BASE_
     if (!m.isMesh) return;
     m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
     tris += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
-    const mats = Array.isArray(m.material) ? m.material : [m.material];
-    for (const mat of mats as THREE.MeshStandardMaterial[]) {
-      if (mat.alphaTest > 0 || mat.transparent) { mat.transparent = false; mat.alphaTest = 0.4; mat.side = THREE.DoubleSide; }
-    }
+    fixK6Mesh(m);
   });
   scene.add(g.scene);
   if (g.animations.length) {

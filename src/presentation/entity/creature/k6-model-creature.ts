@@ -65,9 +65,9 @@ export class K6ModelCreature implements DinoRig {
       if (mesh.isMesh) {
         mesh.castShadow = true;
         mesh.frustumCulled = false; // skinned bounds follow the rest pose, not the posed body
+        fixK6Mesh(mesh);
         for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
           const mat = m as THREE.MeshStandardMaterial;
-          if (mat.alphaTest > 0 || mat.transparent) { mat.transparent = false; mat.alphaTest = 0.4; mat.side = THREE.DoubleSide; }
           if (mat.color && !this.tinted.includes(mat)) { this.tinted.push(mat); this.baseColors.push(mat.color.clone()); }
         }
       }
@@ -158,5 +158,22 @@ export class K6ModelCreature implements DinoRig {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) mesh.geometry.dispose();
     });
+  }
+}
+
+/** Repairs what the Blender glTF export gets wrong for three: the feather tint sits in the second
+ *  colour set, the white sheen washes the feathers pale, and the eye needs a stronger red glow. */
+export function fixK6Mesh(mesh: THREE.Mesh): void {
+  const geo = mesh.geometry;
+  if (geo.getAttribute('color_1')) { geo.setAttribute('color', geo.getAttribute('color_1')); geo.deleteAttribute('color_1'); }
+  for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+    const mat = m as THREE.MeshPhysicalMaterial;
+    if (mat.alphaTest > 0 || mat.transparent) {
+      mat.transparent = false; mat.alphaTest = 0.3; mat.side = THREE.DoubleSide;
+      if (mat.sheen !== undefined) { mat.sheen = 0.25; mat.sheenColor?.setRGB(0.35, 0.28, 0.2); }
+      mat.vertexColors = !!geo.getAttribute('color');
+    }
+    if (mat.name === 'eye') { mat.emissive.setRGB(1, 0, 0); mat.emissiveIntensity = 4; mat.color.setRGB(0.5, 0, 0); }
+    mat.needsUpdate = true;
   }
 }
